@@ -133,6 +133,8 @@ export async function ensureCaddy(server: ServerRow, log: (line: string) => void
         RestartPolicy: { Name: "unless-stopped" },
         NetworkMode: config.network,
         ExtraHosts: ["host.docker.internal:host-gateway"],
+        // Sınırsız bırakılınca altı haftada 1,5 GB olmuştu.
+        LogConfig: { Type: "json-file", Config: { "max-size": "10m", "max-file": "3" } },
       },
     });
     await putFile(docker, CADDY_CONTAINER, "/etc/caddy", "caddy.json", JSON.stringify(buildCaddyConfig(server), null, 2));
@@ -625,7 +627,10 @@ export function buildCaddyConfig(server: ServerRow) {
     admin: { listen: "localhost:2019" },
     logging: {
       logs: {
-        default: { exclude: ["http.log.access.access"] },
+        default: { exclude: ["http.log.access.access", "http.handlers.waf"] },
+        // WAF motoru her istekte "key not found in collection" gibi iç uyarılar yazar (günlüğün ~%80'i). Engellenen
+        // istekler erişim logundan okunur; burada yalnız kural ihlalleri ve hatalar kalır.
+        waf: { level: "ERROR", include: ["http.handlers.waf"] },
         access: {
           writer: { output: "file", filename: ACCESS_LOG, roll_size_mb: 20, roll_keep: 3 },
           encoder: { format: "json" },

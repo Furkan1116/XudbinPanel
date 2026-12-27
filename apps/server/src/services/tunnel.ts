@@ -31,7 +31,7 @@ export async function ensureTunnel(server: ServerRow) {
     // Token ortam değişkeni değil dosya olarak verilir: `docker inspect` ve ortam dökümlerinde görünmez.
     Cmd: ["tunnel", "--no-autoupdate", "run", "--token-file", `/${TOKEN_FILE}`],
     Labels: { "xudbin.managed": "true", "xudbin.tunnel": hash },
-    HostConfig: { NetworkMode: config.network, RestartPolicy: { Name: "unless-stopped" } },
+    HostConfig: { NetworkMode: config.network, RestartPolicy: { Name: "unless-stopped" }, LogConfig: { Type: "json-file", Config: { "max-size": "10m", "max-file": "3" } } },
   });
   await putFile(docker, TUNNEL_CONTAINER, "/", TOKEN_FILE, token);
   await c.start();

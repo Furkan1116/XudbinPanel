@@ -31,6 +31,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     # Panel yalnız Caddy ile aynı ağda; uygulamalar panelin API'sine doğrudan ulaşamaz.
     networks: [panel]
 

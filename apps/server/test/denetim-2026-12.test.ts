@@ -273,3 +273,12 @@ test("eski imajlar: aynı imajdaki eski etiket de silinir, tutulan etiket kalır
   const images = [{ RepoTags: ["xudbin/a:9"] }, { RepoTags: ["xudbin/a:7", "xudbin/a:8"] }, { RepoTags: ["xudbin/a:3", "xudbin/a:4"] }, { RepoTags: null }, { RepoTags: ["<none>:<none>"] }];
   assert.deepEqual(staleTags(images, ["xudbin/a:9", "xudbin/a:8"]), ["xudbin/a:7", "xudbin/a:3", "xudbin/a:4"]);
 });
+
+test("Caddy günlüğü: WAF motorunun iç uyarıları yazılmaz, erişim logu değişmez", () => {
+  const now = Date.now();
+  const sid = Number(db.prepare("INSERT INTO servers (name, kind, status, https_mode, created_at) VALUES ('d', 'ssh', 'pending', 'off', ?)").run(now).lastInsertRowid);
+  const { logs } = buildCaddyConfig(db.prepare("SELECT * FROM servers WHERE id = ?").get(sid) as ServerRow).logging;
+  assert.deepEqual(logs.waf, { level: "ERROR", include: ["http.handlers.waf"] });
+  assert.ok(logs.default.exclude.includes("http.handlers.waf"));
+  assert.deepEqual(logs.access.include, ["http.log.access.access"]);
+});
