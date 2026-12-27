@@ -68,7 +68,8 @@ export const overviewRoutes = new Hono<AppEnv>()
     const down = new Map(downApps().map((d) => [d.appId, d]));
     const apps = db
       .prepare(
-        `SELECT a.id, a.name, a.status, a.uptime_enabled AS uptimeEnabled, p.id AS projectId, p.name AS projectName,
+        `SELECT a.id, a.name, a.status, a.framework, a.source_type AS sourceType, a.uptime_enabled AS uptimeEnabled, p.id AS projectId, p.name AS projectName,
+                (SELECT id FROM deployments WHERE app_id = a.id ORDER BY id DESC LIMIT 1) AS lastDeployId,
                 (SELECT host FROM domains WHERE app_id = a.id AND ${SERVING_DOMAIN} ORDER BY generated, id LIMIT 1) AS host,
                 (SELECT https FROM domains WHERE app_id = a.id AND ${SERVING_DOMAIN} ORDER BY generated, id LIMIT 1) AS https,
                 (SELECT COUNT(*) FROM uptime_checks WHERE app_id = a.id AND at > ?) AS n24,
@@ -82,11 +83,15 @@ export const overviewRoutes = new Hono<AppEnv>()
          WHERE ${inProjects(c, "a.project_id")} AND a.kind != 'worker' AND a.parent_app_id IS NULL ORDER BY p.name, a.name`,
       )
       .all(now - 86_400_000, now - 86_400_000, now - 7 * 86_400_000, now - 7 * 86_400_000, now - 86_400_000) as Record<string, number | string | null>[];
+    const deployIds = apps.map((a) => a.lastDeployId).filter((id): id is number => typeof id === "number");
+    const lastDeploys = new Map(
+      (db.prepare(`SELECT id, status, started_at AS startedAt FROM deployments WHERE id IN (${deployIds.join(",")})`).all() as { id: number; status: string; startedAt: number }[]).map((d) => [d.id, d]),
+    );
     // Son 24 saat 24 dilimde: her saat için kontrol oranı (çubuk grafik).
     const hourly = db
       .prepare(
         `SELECT app_id AS appId, CAST((at - ?) / 3600000 AS INTEGER) AS h, COUNT(*) AS n, SUM(ok) AS ok
-         FROM uptime_checks WHERE at > ? GROUP BY app_id, h`,
+         FROM uptime_checks WHERE app_id IN (SELECT id FROM apps a WHERE ${inProjects(c, "a.project_id")}) AND at > ? GROUP BY app_id, h`,
       )
       .all(now - 86_400_000, now - 86_400_000) as { appId: number; h: number; n: number; ok: number }[];
     const bars = new Map<number, (number | null)[]>();
@@ -106,12 +111,16 @@ export const overviewRoutes = new Hono<AppEnv>()
         id: a.id,
         name: a.name,
         status: a.status,
+        framework: a.framework,
+        sourceType: a.sourceType,
+        lastDeploy: lastDeploys.get(Number(a.lastDeployId)) ?? null,
         projectId: a.projectId,
         projectName: a.projectName,
         url: a.host ? `${a.https ? "https" : "http"}://${a.host}` : null,
         monitored: Boolean(a.uptimeEnabled) && a.status === "running" && Boolean(a.host),
         down: down.has(Number(a.id)),
         downSince: down.get(Number(a.id))?.since ?? null,
+        downReason: down.get(Number(a.id))?.reason ?? null,
         up24h: a.n24 ? Number(a.ok24 ?? 0) / Number(a.n24) : null,
         up7d: a.n7 ? Number(a.ok7 ?? 0) / Number(a.n7) : null,
         lastMs: a.lastMs,

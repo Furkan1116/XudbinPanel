@@ -204,6 +204,11 @@ export async function listRepos(): Promise<{ installations: { id: number; accoun
   return { installations: inst.map((i) => ({ id: i.id, account: i.account.login, type: i.account.type, settingsUrl: i.html_url })), repos };
 }
 
+/** Gövdeyi okumadan önceki ucuz denetim: App kurulu mu ve istek imza taşıyor mu? */
+export function mayBeGithubWebhook(header: string | undefined) {
+  return Boolean(githubApp()) && /^sha256=[0-9a-f]{64}$/.test(header ?? "");
+}
+
 export function verifyGithubSignature(raw: string, header: string | undefined) {
   const cfg = githubApp();
   const secret = cfg ? decrypt(cfg.webhookSecret) : "";

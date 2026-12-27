@@ -137,11 +137,17 @@ export async function assertBackupIntact(file: string, derive: Derive = defaultD
 /** Yedek dosyasının gzip'i açılmış düz içeriği. Şifreliyse önce bütünlük doğrulanır, böylece yarım/bozuk veri geri yüklemeye akmaz. */
 export async function openBackupPlain(file: string, derive: Derive = defaultDerive): Promise<Readable> {
   const src = fs.createReadStream(file);
-  if (!isEncryptedBackup(file)) return src.pipe(createGunzip());
+  const gunzip = createGunzip();
+  // Zincirdeki her hata dönen akışa taşınır: dinleyicisiz kalan bir 'error' olayı panel sürecini kapatır.
+  const fail = (e: Error) => gunzip.destroy(e);
+  if (!isEncryptedBackup(file)) return src.on("error", fail).pipe(gunzip);
   await assertBackupIntact(file, derive);
-  const dec = decryptStream(derive);
-  src.on("error", (e) => dec.destroy(e));
-  return src.pipe(dec).pipe(createGunzip());
+  return src.on("error", fail).pipe(decryptStream(derive)).on("error", fail).pipe(gunzip);
+}
+
+/** Yedeği baştan sona çözüp açar (şifre + gzip) ama hiçbir yere yazmaz; mevcut veri silinmeden önce çağrılır. */
+export async function assertBackupReadable(file: string, derive: Derive = defaultDerive) {
+  await pipeline(await openBackupPlain(file, derive), new Transform({ transform: (_c, _e, cb) => cb() }));
 }
 
 /** Şifreli yedeği çözüp gzip olarak yazar (CLI `backup decrypt`). */

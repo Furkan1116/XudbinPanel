@@ -216,27 +216,44 @@ export async function execIn(
   const stream = await exec.start({ hijack: true, stdin: opts.stdin !== undefined });
   const out = new PassThrough();
   const err = new PassThrough();
-  let stdout = "";
-  let stderr = "";
-  out.on("data", (d: Buffer) => (stdout += d.toString()));
-  err.on("data", (d: Buffer) => (stderr += d.toString()));
+  // Parçalar bayt olarak toplanıp sonda çözülür: çok baytlı bir harf iki parçaya bölünürse bozulmasın.
+  const stdout: Buffer[] = [];
+  const stderr: Buffer[] = [];
+  out.on("data", (d: Buffer) => stdout.push(d));
+  err.on("data", (d: Buffer) => stderr.push(d));
   docker.modem.demuxStream(stream, out, err);
 
-  if (opts.stdin !== undefined) {
-    if (typeof opts.stdin === "string" || Buffer.isBuffer(opts.stdin)) stream.end(opts.stdin);
-    else opts.stdin.pipe(stream);
-  }
-
   await withTimeout(
-    new Promise<void>((resolve) => {
+    new Promise<void>((resolve, reject) => {
       stream.on("end", resolve);
       stream.on("close", resolve);
+      stream.on("error", reject);
+      if (opts.stdin === undefined) return;
+      if (typeof opts.stdin === "string" || Buffer.isBuffer(opts.stdin)) return void stream.end(opts.stdin);
+      // Girdi akışı hata verirse (ör. bozuk .gz döküm) dinleyicisiz 'error' olayı tüm paneli kapatırdı.
+      opts.stdin.on("error", (e: Error) => {
+        reject(new Error(`Girdi okunamadı: ${e.message}`));
+        stream.destroy();
+      });
+      opts.stdin.pipe(stream);
     }),
     opts.timeoutMs ?? 60_000,
     "Konteyner komutu zaman aşımına uğradı",
   );
-  const info = await exec.inspect();
-  return { exitCode: info.ExitCode ?? 0, stdout, stderr };
+  return { exitCode: await execExitCode(exec), stdout: Buffer.concat(stdout).toString(), stderr: Buffer.concat(stderr).toString() };
+}
+
+/**
+ * Biten komutun çıkış kodu. Akış kapandığı anda Docker kodu henüz yazmamış olabilir; kısa süre beklenir. Yine yoksa
+ * bağlantı komut sürerken kopmuştur: başarı sayılırsa yarım kalan bir geri yükleme "tamamlandı" görünürdü.
+ */
+export async function execExitCode(exec: { inspect(): Promise<{ ExitCode?: number | null }> }, attempts = 20, delayMs = 100): Promise<number> {
+  for (let i = 0; i < attempts; i++) {
+    const { ExitCode } = await exec.inspect();
+    if (typeof ExitCode === "number") return ExitCode;
+    await new Promise((r) => setTimeout(r, delayMs));
+  }
+  throw new Error("Komutun sonucu alınamadı: Docker bağlantısı komut bitmeden koptu");
 }
 
 /** Konteyner içindeki bir komutun çıktısını ham (demux edilmiş) akış olarak verir; yedek almak için. */

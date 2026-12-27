@@ -487,6 +487,13 @@ export const migrations: string[] = [
   ALTER TABLE deployments ADD COLUMN preflight TEXT;
   ALTER TABLE deployments ADD COLUMN preflight_skip INTEGER NOT NULL DEFAULT 0;
   `,
+  // Sık yenilenen sayfaların sorguları yalnız dizinden okunur (2026-12-28 ölçümü): izleme oranları tabloya, haftalık
+  // dağıtım sayımı da her satırın 500 KB'a varan logunun arkasındaki sütuna gidiyordu.
+  `
+  CREATE INDEX deployments_started ON deployments(started_at, app_id, status);
+  CREATE INDEX uptime_checks_app_at_ok ON uptime_checks(app_id, at, ok, ms);
+  DROP INDEX uptime_checks_app_at;
+  `,
 ];
 
 /** Migration'ları sırayla uygular (`upTo` verilirse yalnız o sürüme kadar; testler için). */

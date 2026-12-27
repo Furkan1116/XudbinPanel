@@ -1,13 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { logger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { enforceRoles, requireAuth } from "./auth/middleware.js";
 import { projectAccess } from "./services/access.js";
 import { auditTrail } from "./services/audit.js";
 import { config } from "./config.js";
+import { apiBodyLimit, authBodyLimit, webhookBodyLimit } from "./lib/body-limits.js";
 import { clientIp } from "./lib/client-ip.js";
 import { errorResponse } from "./lib/http.js";
 import { panelAccessGuard } from "./lib/panel-access.js";
@@ -66,11 +67,14 @@ export function createApp() {
   });
 
   // Git sağlayıcılarının çağırdığı webhook'lar oturum ve CSRF kontrolü dışında; token ile korunur.
+  app.use("/api/webhooks/*", webhookBodyLimit);
   app.route("/api/webhooks", webhookRoutes);
 
   app.use("/api/*", sameOrigin);
+  app.use("/api/auth/*", authBodyLimit);
   app.route("/api/auth", authRoutes);
   app.use("/api/*", requireAuth);
+  app.use("/api/*", apiBodyLimit);
   app.use("/api/*", enforceRoles);
   app.use("/api/*", projectAccess);
   app.use("/api/*", auditTrail);
@@ -96,8 +100,13 @@ export function createApp() {
   // Production: derlenmiş React arayüzünü servis et, bilinmeyen yolları index.html'e yönlendir (SPA).
   if (fs.existsSync(config.webDist)) {
     const root = path.relative(process.cwd(), config.webDist);
-    app.use("/*", serveStatic({ root }));
-    app.get("*", serveStatic({ root, path: "index.html" }));
+    // Derlenen dosyaların adı içerik özetini taşır: tarayıcı bir kez indirir. Derlemede .br/.gz kopyaları üretilir.
+    app.use("/assets/*", serveStatic({ root, precompressed: true, onFound: (_path, c) => c.header("Cache-Control", "public, max-age=31536000, immutable") }));
+    // Eski sürümün dosyası istenirse index.html değil 404: tarayıcı HTML'i betik sanıp boş sayfa göstermesin.
+    app.all("/assets/*", (c) => c.text("Bulunamadı", 404));
+    const page = { root, precompressed: true, onFound: (_path: string, c: Context) => c.header("Cache-Control", "no-cache") };
+    app.use("/*", serveStatic(page));
+    app.get("*", serveStatic({ ...page, path: "index.html" }));
   }
 
   app.onError(errorResponse);

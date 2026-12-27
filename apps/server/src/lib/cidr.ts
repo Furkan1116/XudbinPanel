@@ -48,3 +48,15 @@ export function ipInCidr(ip: string, entry: string): boolean {
 export function ipInList(ip: string, list: string[]): boolean {
   return list.some((e) => ipInCidr(ip, e));
 }
+
+/**
+ * Hız sınırı anahtarı: IPv6'da /64 öneki. Tek bir ev ya da sunucu bağlantısı 2^64 adres taşır; adres başına sayılsaydı
+ * her denemede adres değiştirerek sınır aşılırdı. IPv4 (ve IPv4-mapped) adresin kendisidir.
+ */
+export function rateLimitKey(ip: string): string {
+  if (!isIPv6(ip)) return ip;
+  const n = toBig(ip);
+  if (n === null) return ip;
+  if (n >> 32n === 0xffffn) return [24n, 16n, 8n, 0n].map((s) => String((n >> s) & 255n)).join(".");
+  return `${(n >> 64n).toString(16)}::/64`;
+}

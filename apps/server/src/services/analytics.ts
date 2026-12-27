@@ -113,6 +113,11 @@ export function realtimeVisitors(appId: number) {
   return n;
 }
 
+/** Analitik sayfası hiç açılmayan sitelerin ziyaretçileri bellekte birikmesin. */
+function pruneLiveVisitors() {
+  for (const appId of live.keys()) if (realtimeVisitors(appId) === 0) live.delete(appId);
+}
+
 // --- Toplama ------------------------------------------------------------------------------------
 
 const ASSET = /\.(?:js|mjs|css|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|pdf|zip|gz|json|xml|txt|wasm)$/i;
@@ -409,6 +414,7 @@ export function startAnalyticsJobs() {
   };
   setTimeout(roll, 60_000).unref();
   setInterval(roll, 3_600_000).unref();
+  setInterval(pruneLiveVisitors, 10 * 60_000).unref();
   // Ülke veritabanı: yoksa hemen, sonra ayda bir.
   const geoMonth = () => {
     const want = new Date().toISOString().slice(0, 7);

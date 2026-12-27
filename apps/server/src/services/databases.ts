@@ -8,7 +8,7 @@ import { db } from "../db.js";
 import { decrypt, randomAlnum } from "../lib/crypto.js";
 import { getSettings } from "../lib/settings.js";
 import { s3Delete, s3Download, s3Upload } from "../lib/s3.js";
-import { containerState, dockerFor, execIn, pullImage, removeContainer } from "./docker.js";
+import { containerState, dockerFor, execExitCode, execIn, pullImage, removeContainer } from "./docker.js";
 import { notify } from "./notify.js";
 import { applyDockerFirewall } from "./firewall.js";
 import { ensureProjectNetwork } from "./networks.js";
@@ -196,8 +196,8 @@ export async function createBackup(d: DatabaseRow) {
     stream.on("end", () => out.end());
     stream.on("close", () => out.end());
     await pipeline(out, createGzip(), encryptStream(), fs.createWriteStream(path.join(dir, file), { mode: 0o600 }));
-    const info = await exec.inspect();
-    if (info.ExitCode !== 0) throw new Error(stderr.trim().split("\n").pop() || `Yedekleme ${info.ExitCode} koduyla çıktı`);
+    const exitCode = await execExitCode(exec);
+    if (exitCode !== 0) throw new Error(stderr.trim().split("\n").pop() || `Yedekleme ${exitCode} koduyla çıktı`);
     const size = fs.statSync(path.join(dir, file)).size;
     db.prepare("UPDATE backups SET status = 'success', size = ? WHERE id = ?").run(size, backupId);
     db.prepare("UPDATE databases SET last_backup_at = ? WHERE id = ?").run(Date.now(), d.id);
@@ -303,8 +303,10 @@ export async function importDump(d: DatabaseRow, file: string) {
   const c = restoreCommand(d);
   if (!c) throw new Error("Redis'e panelden döküm aktarılamaz; .rdb dosyasını elle yükle.");
   const raw = fs.createReadStream(file);
+  const gunzip = isGzipFile(file) ? createGunzip() : null;
+  if (gunzip) raw.on("error", (e) => gunzip.destroy(e)).pipe(gunzip);
   const res = await execIn(dockerFor(getServer(d.server_id)), containerName(d), ["sh", "-c", c], {
-    stdin: isGzipFile(file) ? raw.pipe(createGunzip()) : raw,
+    stdin: gunzip ?? raw,
     env: [`P=${decrypt(d.db_password)}`],
     timeoutMs: 30 * 60_000,
   });

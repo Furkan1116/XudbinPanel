@@ -15,7 +15,7 @@
     "test": "npm run test -w @xudbin/server"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.16"
   },
   "devDependencies": {
     "concurrently": "^10.0.6"

@@ -8,6 +8,7 @@ import { config } from "../config.js";
 import { db } from "../db.js";
 import { servingDomains } from "./domain-policy.js";
 import { decrypt, encrypt, randomAlnum } from "../lib/crypto.js";
+import { childEnv } from "../lib/child-env.js";
 import { bus } from "../lib/events.js";
 import { removeEscapingSymlinks, resolveInside, writeInside } from "../lib/paths.js";
 import { detectFrameworks, getFramework, missingDefaultEnv, openRepo, type Framework, type Options } from "./frameworks/index.js";
@@ -345,7 +346,7 @@ function gitUrlWithToken(url: string, token: string) {
 
 function run(cmd: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; log: (l: string) => void; redact?: string[]; signal?: AbortSignal }) {
   return new Promise<string>((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd: opts.cwd, env: { ...process.env, ...opts.env }, signal: opts.signal });
+    const child = spawn(cmd, args, { cwd: opts.cwd, env: childEnv(opts.env), signal: opts.signal });
     let out = "";
     const onData = (d: Buffer) => {
       let text = d.toString();
@@ -485,7 +486,9 @@ async function buildFromSource(app: AppRow, server: ServerRow, deploymentId: num
     }
   }
 
-  const tag = `xudbin/${app.slug}:${deploymentId}`;
+  // Rastgele ek: imaj sunucudaki herkesin derlemesinde `FROM` ile kullanılabilir; tahmin edilebilir etiketle başka bir
+  // projenin geliştiricisi bu uygulamanın kodunu okuyabilirdi.
+  const tag = `xudbin/${app.slug}:${deploymentId}-${randomAlnum(16).toLowerCase()}`;
   const pack = () => tarFs.pack(contextDir, { ignore: (name) => name.split(path.sep).includes(".git") });
   // Temel imaj günde bir tazelenir (güvenlik yamaları aynı etikette gelir); kayıt deposuna ulaşılamazsa önbellektekiyle derlenir.
   // Kayıtlı kayıt deposu girişleri (temel imaj özel bir depodaysa); Docker Engine'e başlıkla gider, loglara ve derleme adımlarına girmez.

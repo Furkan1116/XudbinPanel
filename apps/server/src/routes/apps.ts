@@ -35,17 +35,18 @@ import { beginUpload, extractZip, latestAppUpload, newTempUpload, saveUpload, st
 import { getServer } from "../services/servers.js";
 import { diagnose, isHealthy, probeHttp, type Finding } from "../services/doctor.js";
 import { scanApp } from "../services/scan.js";
-import { uptimeSummary } from "../services/uptime.js";
+import { downApps, uptimeSummary } from "../services/uptime.js";
 import { deletePreview, handlePrEvent, parsePrEvent, pushSkipReason } from "../services/previews.js";
 import { appVolumes, backupAppVolumes, restoreVolumeBackup, volumeBackupFile } from "../services/volume-backups.js";
 import { Readable } from "node:stream";
+import { isReservedImage } from "../services/compose-policy.js";
 import { checkDomain } from "../services/dns-check.js";
 import { domainProblem, primaryDomain, REDIRECT_DELETE_ERROR, REDIRECT_TARGET_ERROR, redirectProblem, redirectSources, servingDomains, SERVING_DOMAIN } from "../services/domain-policy.js";
 import { runCronJob, type CronJob } from "../services/cron.js";
 import { nextRun, parseCron } from "../lib/cron.js";
 import { timeZone } from "../services/analytics.js";
 import { accessibleAppIds, accessibleProjectIds, canUpload, canWriteProject, hostShellLocked, requireSecretAccess, SECRET_MASK, secretsVisible } from "../services/access.js";
-import { appsForRepo, appTokenAllowed, approvedAppUrl, completeManifest, gitTokenFor, verifyGithubSignature } from "../services/github-app.js";
+import { appsForRepo, appTokenAllowed, approvedAppUrl, completeManifest, gitTokenFor, mayBeGithubWebhook, verifyGithubSignature } from "../services/github-app.js";
 import { extraServerProblem, parseIds, remoteReplicasOf, removeRemoteReplicas } from "../services/remote-replicas.js";
 import { checkAppNow, PreflightCheckError } from "../services/preflight/check.js";
 import { parseReport, PREFLIGHT_MODES, preflightMode } from "../services/preflight/gate.js";
@@ -167,6 +168,7 @@ function validateSource(a: { sourceType: string; gitUrl?: string | null; image?:
   if (a.sourceType === "git" && !a.gitUrl) throw new HttpError(400, "Git adresi gerekli");
   if (a.gitUrl && !/^https:\/\/[^\s]+$/.test(a.gitUrl)) throw new HttpError(400, "Git adresi https:// ile başlamalı");
   if (a.sourceType === "image" && !a.image) throw new HttpError(400, "Docker imajı gerekli");
+  if (a.image && isReservedImage(a.image)) throw new HttpError(400, "\"xudbin/...\" adları panelin yerel imajlarına ayrılmış; başka bir imaj adı yaz");
   if (a.sourceType === "compose" && !a.gitUrl && !a.composeFile?.trim()) throw new HttpError(400, "Compose dosyası veya git adresi gerekli");
 }
 
@@ -1029,8 +1031,11 @@ export const projectRoutes = new Hono<AppEnv>()
                 (SELECT COUNT(*) FROM apps a WHERE a.project_id = p.id AND a.status = 'running') AS running
          FROM projects p WHERE p.id IN (${accessibleProjectIds(c.get("user")).join(",") || "-1"}) ORDER BY p.id DESC`,
       )
-      .all();
-    return c.json({ projects });
+      .all() as { id: number }[];
+    // Proje kartında hangi uygulamanın sorunlu olduğu görünsün (PR önizlemeleri hariç).
+    const down = new Set(downApps().map((d) => d.appId));
+    const apps = db.prepare("SELECT id, project_id AS projectId, name, status, framework, source_type AS sourceType FROM apps WHERE parent_app_id IS NULL ORDER BY id").all() as { id: number; projectId: number }[];
+    return c.json({ projects: projects.map((p) => ({ ...p, appList: apps.filter((a) => a.projectId === p.id).map(({ projectId: _p, ...a }) => ({ ...a, down: down.has(a.id) })) })) });
   })
   .post("/", async (c) => {
     const input = await body(c, z.object({ name: z.string().trim().min(1, "İsim gerekli").max(60), description: z.string().trim().max(300).default("") }));
@@ -1174,6 +1179,7 @@ export const webhookRoutes = new Hono().post("/deploy/:token", async (c) => {
 })
   // GitHub App: tek adres, olay repo'ya bağlı tüm uygulamalara dağıtılır. App'in gizli anahtarıyla imzalı olmalı.
   .post("/github", async (c) => {
+    if (!mayBeGithubWebhook(c.req.header("x-hub-signature-256"))) return c.json({ error: "İmza doğrulanamadı" }, 401);
     const raw = await c.req.text();
     if (!verifyGithubSignature(raw, c.req.header("x-hub-signature-256"))) return c.json({ error: "İmza doğrulanamadı" }, 401);
     const event = c.req.header("x-github-event");

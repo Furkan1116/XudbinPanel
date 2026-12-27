@@ -15,6 +15,15 @@ const queryClient = new QueryClient({
   }),
 });
 
+// Panel güncellenince açık kalan sekme eski sürümün sayfa dosyalarını ister; bulunamazsa sayfa bir kez yenilenir.
+window.addEventListener("vite:preloadError", (e) => {
+  const last = Number(sessionStorage.getItem("xudbin-reload") ?? 0);
+  if (Date.now() - last < 60_000) return;
+  e.preventDefault();
+  sessionStorage.setItem("xudbin-reload", String(Date.now()));
+  location.reload();
+});
+
 async function boot() {
   // Demo derlemesi (VITE_DEMO=1): API istekleri tarayıcıdaki örnek verilerle yanıtlanır.
   // Koşul derleme anında sabitlendiği için normal pakete demo kodu girmez.

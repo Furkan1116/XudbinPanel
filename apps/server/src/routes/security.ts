@@ -7,6 +7,39 @@ import { getSettings, updateSettings } from "../lib/settings.js";
 import { applyToAllServers } from "../services/security.js";
 import { applyFix, computeScore } from "../services/posture.js";
 
+/** Uzun aralıklı özet bütün olayları tarar (300 bin olayda ~200 ms) ve sayfa 20 saniyede bir yeniler; bir dakika saklanır. */
+const SUMMARY_CACHE_MS = 60_000;
+const summaryCache = new Map<number, { at: number; data: ReturnType<typeof readSummary> }>();
+
+function securitySummary(hours: number) {
+  if (hours <= 24) return readSummary(hours);
+  const hit = summaryCache.get(hours);
+  if (hit && Date.now() - hit.at < SUMMARY_CACHE_MS) return hit.data;
+  const data = readSummary(hours);
+  summaryCache.set(hours, { at: Date.now(), data });
+  return data;
+}
+
+function readSummary(hours: number) {
+  const since = Date.now() - hours * 3_600_000;
+  const bucketMs = hours <= 24 ? 3_600_000 : 86_400_000;
+  const byKind = db.prepare("SELECT kind, COUNT(*) AS n FROM security_events WHERE created_at > ? GROUP BY kind").all(since) as { kind: string; n: number }[];
+  const timeline = db
+    // Parametreler REAL olarak bağlanır; tam sayı bölmesi için CAST şart.
+    .prepare(`SELECT CAST(created_at / ? AS INTEGER) * ? AS t, COUNT(*) AS n FROM security_events WHERE created_at > ? GROUP BY t ORDER BY t`)
+    .all(bucketMs, bucketMs, since);
+  const topIps = db
+    .prepare("SELECT ip, COUNT(*) AS n, MAX(created_at) AS last FROM security_events WHERE created_at > ? GROUP BY ip ORDER BY n DESC LIMIT 10")
+    .all(since) as { ip: string; n: number; last: number }[];
+  const topPaths = db
+    .prepare(`SELECT path, COUNT(*) AS n FROM security_events WHERE created_at > ? AND path IS NOT NULL GROUP BY path ORDER BY n DESC LIMIT 10`)
+    .all(since);
+  const topHosts = db
+    .prepare(`SELECT COALESCE(host, 'Panel') AS host, COUNT(*) AS n FROM security_events WHERE created_at > ? GROUP BY host ORDER BY n DESC LIMIT 10`)
+    .all(since);
+  return { hours, bucketMs, byKind, timeline, topIps, topPaths, topHosts };
+}
+
 export const securityRoutes = new Hono()
   .get("/score", async (c) => c.json({ ...(await computeScore({ refresh: c.req.query("refresh") === "1" })), imageScanEnabled: getSettings().imageScanEnabled }))
 
@@ -27,28 +60,12 @@ export const securityRoutes = new Hono()
 
   .get("/summary", (c) => {
     const hours = Math.min(Math.max(Number(c.req.query("hours")) || 24, 1), 24 * 30);
-    const since = Date.now() - hours * 3_600_000;
-    const bucketMs = hours <= 24 ? 3_600_000 : 86_400_000;
-    const byKind = db.prepare("SELECT kind, COUNT(*) AS n FROM security_events WHERE created_at > ? GROUP BY kind").all(since) as { kind: string; n: number }[];
-    const timeline = db
-      // Parametreler REAL olarak bağlanır; tam sayı bölmesi için CAST şart.
-      .prepare(`SELECT CAST(created_at / ? AS INTEGER) * ? AS t, COUNT(*) AS n FROM security_events WHERE created_at > ? GROUP BY t ORDER BY t`)
-      .all(bucketMs, bucketMs, since);
-    const topIps = db
-      .prepare(
-        `SELECT e.ip, COUNT(*) AS n, MAX(e.created_at) AS last,
-                EXISTS(SELECT 1 FROM blocked_ips b WHERE b.ip = e.ip) AS blocked
-         FROM security_events e WHERE e.created_at > ? GROUP BY e.ip ORDER BY n DESC LIMIT 10`,
-      )
-      .all(since);
-    const topPaths = db
-      .prepare(`SELECT path, COUNT(*) AS n FROM security_events WHERE created_at > ? AND path IS NOT NULL GROUP BY path ORDER BY n DESC LIMIT 10`)
-      .all(since);
-    const topHosts = db
-      .prepare(`SELECT COALESCE(host, 'Panel') AS host, COUNT(*) AS n FROM security_events WHERE created_at > ? GROUP BY host ORDER BY n DESC LIMIT 10`)
-      .all(since);
+    const summary = securitySummary(hours);
+    // Ban durumu önbelleğe girmez: "banla" ya da "kaldır" hemen görünsün.
+    const isBanned = db.prepare("SELECT 1 FROM blocked_ips WHERE ip = ?");
+    const topIps = summary.topIps.map((r) => ({ ...r, blocked: isBanned.get(r.ip) ? 1 : 0 }));
     const blockedCount = (db.prepare("SELECT COUNT(*) AS n FROM blocked_ips WHERE expires_at IS NULL OR expires_at > ?").get(Date.now()) as { n: number }).n;
-    return c.json({ hours, bucketMs, byKind, timeline, topIps, topPaths, topHosts, blockedCount });
+    return c.json({ ...summary, topIps, blockedCount });
   })
 
   .get("/events", (c) => {

@@ -14,6 +14,7 @@ import { finishLogin, oidcConfig, ssoMayLogInto, startLogin } from "../auth/oidc
 import { publicOrigin } from "../lib/origin.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
+import { rateLimitKey } from "../lib/cidr.js";
 import { clientIp } from "../lib/client-ip.js";
 import { createRateLimiter } from "../lib/rate-limit.js";
 
@@ -21,7 +22,7 @@ const OIDC_STATE_COOKIE = "xudbin_oidc";
 
 // Aynı IP'den 15 dakikada en fazla 10 başarısız giriş denemesi.
 // Yalnız başarısız denemeler sayılır; başarılı giriş IP sayacını sıfırlamaz (kendi hesabıyla girip sayaç sıfırlanamaz).
-const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
+const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, maxKeys: 10_000 });
 // Hesap başına başarısız deneme sınırı: dağıtık (çok IP'li) şifre denemesini yavaşlatır. Sınır IP'dekinden yüksektir ki
 // bir saldırgan kurbanı kolayca dışarıda bırakamasın; var olmayan e-postalar da sayılır (varlık sızmasın).
 const accountLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20, maxKeys: 10_000 });
@@ -114,7 +115,7 @@ export const authRoutes = new Hono()
     const parsed = setupSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Geçersiz istek" }, 400);
 
-    const retryAfter = loginLimiter.hit(clientIp(c));
+    const retryAfter = loginLimiter.hit(rateLimitKey(clientIp(c)));
     if (retryAfter) return c.json({ error: "Çok fazla deneme. Biraz sonra tekrar deneyin." }, 429);
     if (!checkSetupToken(parsed.data.setupToken)) {
       return c.json({ error: "Kurulum anahtarı geçersiz. Kurulum çıktısındaki linki kullan." }, 403);
@@ -151,7 +152,8 @@ export const authRoutes = new Hono()
     if (!parsed.success) return c.json({ error: "E-posta veya şifre hatalı" }, 400);
 
     const email = parsed.data.email.toLowerCase();
-    const retryAfter = loginLimiter.check(ip) ?? accountLimiter.check(email);
+    const ipKey = rateLimitKey(ip);
+    const retryAfter = loginLimiter.check(ipKey) ?? accountLimiter.check(email);
     if (retryAfter) {
       c.header("Retry-After", String(retryAfter));
       return c.json({ error: `Çok fazla deneme. ${Math.ceil(retryAfter / 60)} dakika sonra tekrar deneyin.` }, 429);
@@ -163,7 +165,7 @@ export const authRoutes = new Hono()
     // Kullanıcı yoksa da hash doğrulaması yapılır ki yanıt süresi e-postanın varlığını ele vermesin.
     const valid = await verifyPassword(parsed.data.password, user?.password_hash ?? DUMMY_HASH);
     if (!user || !valid) {
-      loginLimiter.fail(ip);
+      loginLimiter.fail(ipKey);
       accountLimiter.fail(email);
       recordPanelEvent(ip, "panel_login", "/api/auth/login", c.req.header("user-agent"));
       recordAudit({ userId: user?.id ?? null, email: parsed.data.email, action: "Başarısız giriş denemesi", method: "POST", path: "/api/auth/login", status: 401, ip, via: "panel" });
@@ -174,9 +176,10 @@ export const authRoutes = new Hono()
       // Aynı kod, geçerli olduğu süre içinde ikinci kez kullanılamaz (izlenip tekrar gönderilen kodlara karşı).
       const counter = totpCounter(decrypt(user.totp_secret), parsed.data.code);
       if (counter === null || (user.totp_last_counter !== null && counter <= user.totp_last_counter)) {
-        loginLimiter.fail(ip);
+        loginLimiter.fail(ipKey);
         accountLimiter.fail(email);
         recordPanelEvent(ip, "panel_login", "/api/auth/login (2FA)", c.req.header("user-agent"));
+        recordAudit({ userId: user.id, email: parsed.data.email, action: "Hatalı doğrulama kodu (şifre doğruydu)", method: "POST", path: "/api/auth/login", status: 401, ip, via: "panel" });
         return c.json({ error: "Doğrulama kodu hatalı ya da zaten kullanıldı", needsCode: true }, 401);
       }
       db.prepare("UPDATE users SET totp_last_counter = ? WHERE id = ?").run(counter, user.id);

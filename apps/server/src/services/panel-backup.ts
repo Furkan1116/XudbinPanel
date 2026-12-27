@@ -1,7 +1,10 @@
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, scrypt, scryptSync } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { backup } from "node:sqlite";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createGzip } from "node:zlib";
 import tarStream from "tar-stream";
 import { config } from "../config.js";
 import { db } from "../db.js";
@@ -19,14 +22,26 @@ import { offsiteTarget } from "./offsite.js";
 const MAGIC = Buffer.from("XUDBINBK1\n");
 export const PANEL_BACKUP_DIR = path.join(config.dataDir, "backups", "_panel");
 
-const kdf = (pass: string, salt: Buffer) => scryptSync(pass, salt, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+const KDF = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+const kdf = (pass: string, salt: Buffer) => scryptSync(pass, salt, 32, KDF);
+const kdfAsync = (pass: string, salt: Buffer) =>
+  new Promise<Buffer>((resolve, reject) => scrypt(pass, salt, 32, KDF, (err, key) => (err ? reject(err) : resolve(key))));
 
-export function encryptArchive(plain: Buffer, pass: string) {
+/** Arşivi akış halinde şifreler: MAGIC | tuz | iv | veri | GCM etiketi (decryptArchive bunu okur). */
+export async function encryptArchiveStream(pass: string): Promise<Transform> {
   const salt = randomBytes(16);
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", kdf(pass, salt), iv);
-  const data = Buffer.concat([cipher.update(plain), cipher.final()]);
-  return Buffer.concat([MAGIC, salt, iv, data, cipher.getAuthTag()]);
+  const cipher = createCipheriv("aes-256-gcm", await kdfAsync(pass, salt), iv);
+  let header: Buffer | null = Buffer.concat([MAGIC, salt, iv]);
+  const withHeader = (data: Buffer) => {
+    const out = header ? Buffer.concat([header, data]) : data;
+    header = null;
+    return out;
+  };
+  return new Transform({
+    transform: (chunk: Buffer, _enc, cb) => cb(null, withHeader(cipher.update(chunk))),
+    flush: (cb) => cb(null, withHeader(Buffer.concat([cipher.final(), cipher.getAuthTag()]))),
+  });
 }
 
 export function decryptArchive(file: Buffer, pass: string) {
@@ -44,15 +59,23 @@ export function decryptArchive(file: Buffer, pass: string) {
   }
 }
 
-async function packTar(files: Record<string, Buffer>) {
+/** Dosyaları tar → gzip → şifre zinciriyle diske akıtır; veritabanının boyutu belleğe yansımaz. */
+async function writeArchive(files: Record<string, string>, dest: string, pass: string) {
   const pack = tarStream.pack();
-  const chunks: Buffer[] = [];
-  pack.on("data", (c: Buffer) => chunks.push(c));
-  const done = new Promise((r) => pack.on("end", r));
-  for (const [name, content] of Object.entries(files)) pack.entry({ name, mode: 0o600 }, content);
-  pack.finalize();
-  await done;
-  return Buffer.concat(chunks);
+  const encrypt = await encryptArchiveStream(pass);
+  const addFiles = async () => {
+    for (const [name, file] of Object.entries(files)) {
+      await pipeline(fs.createReadStream(file), pack.entry({ name, mode: 0o600, size: fs.statSync(file).size }));
+    }
+    pack.finalize();
+  };
+  await Promise.all([
+    pipeline(pack, createGzip(), encrypt, fs.createWriteStream(dest, { mode: 0o600 })),
+    addFiles().catch((err) => {
+      pack.destroy(err as Error);
+      throw err;
+    }),
+  ]);
 }
 
 export async function unpackTar(buf: Buffer) {
@@ -84,16 +107,15 @@ export async function createPanelBackup() {
   const file = `xudbin-panel-${stamp}.xbk`;
   const id = Number(db.prepare("INSERT INTO panel_backups (file, status, created_at) VALUES (?, 'running', ?)").run(file, Date.now()).lastInsertRowid);
   const snapshot = path.join(PANEL_BACKUP_DIR, `.snapshot-${id}.db`);
+  const manifest = path.join(PANEL_BACKUP_DIR, `.manifest-${id}.json`);
+  const full = path.join(PANEL_BACKUP_DIR, file);
   try {
-    // Çalışan veritabanının tutarlı bir kopyası.
-    db.exec(`VACUUM INTO '${snapshot.replace(/'/g, "''")}'`);
-    const tar = await packTar({
-      "xudbin.db": fs.readFileSync(snapshot),
-      "secret.key": fs.readFileSync(path.join(config.dataDir, "secret.key")),
-      "manifest.json": Buffer.from(JSON.stringify({ format: 1, createdAt: Date.now() })),
-    });
-    const full = path.join(PANEL_BACKUP_DIR, file);
-    fs.writeFileSync(full, encryptArchive(gzipSync(tar), pass), { mode: 0o600 });
+    // Çalışan veritabanının tutarlı kopyası, ana iş parçacığı dışında alınır: VACUUM INTO + eşzamanlı sıkıştırma
+    // 285 MB'lık veritabanında paneli ~2 sn donduruyor, 700 MB'tan fazla bellek kullanıyordu.
+    await backup(db, snapshot);
+    fs.chmodSync(snapshot, 0o600);
+    fs.writeFileSync(manifest, JSON.stringify({ format: 1, createdAt: Date.now() }), { mode: 0o600 });
+    await writeArchive({ "xudbin.db": snapshot, "secret.key": path.join(config.dataDir, "secret.key"), "manifest.json": manifest }, full, pass);
     const size = fs.statSync(full).size;
     db.prepare("UPDATE panel_backups SET status = 'success', size = ? WHERE id = ?").run(size, id);
     updateSettings({ lastPanelBackupAt: Date.now() });
@@ -110,11 +132,12 @@ export async function createPanelBackup() {
     await prunePanelBackups();
     return id;
   } catch (e) {
+    fs.rmSync(full, { force: true });
     db.prepare("UPDATE panel_backups SET status = 'failed', error = ? WHERE id = ?").run((e as Error).message, id);
     notify("backup_failed", "Panel yedeği alınamadı", (e as Error).message);
     throw e;
   } finally {
-    fs.rmSync(snapshot, { force: true });
+    for (const f of [snapshot, `${snapshot}-journal`, `${snapshot}-wal`, `${snapshot}-shm`, manifest]) fs.rmSync(f, { force: true });
   }
 }
 

@@ -35,6 +35,21 @@ const pendingTotp = new Map<number, string>();
 // Oturumu ele geçirmiş biri 2FA'yı kapatmak için kod/parola denemesin: kullanıcı başına 15 dakikada 5 hatalı deneme.
 const totpDisableLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
 
+// Açık kalmış ya da çalınmış bir oturumla mevcut şifre denenerek bulunamasın: kullanıcı başına 15 dakikada 10 hatalı deneme.
+const passwordLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
+
+async function requireOwnPassword(userId: number, password: string, message: string) {
+  const key = String(userId);
+  const wait = passwordLimiter.check(key);
+  if (wait) throw new HttpError(429, `Çok fazla hatalı deneme. ${Math.ceil(wait / 60)} dakika sonra tekrar dene`);
+  const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(userId) as { password_hash: string };
+  if (!password || !(await verifyPassword(password, row.password_hash))) {
+    passwordLimiter.fail(key);
+    throw new HttpError(403, message);
+  }
+  passwordLimiter.reset(key);
+}
+
 /** Kullanıcının bu istekteki oturum dışındaki tüm oturumlarını kapatır (e-posta/2FA/şifre değişince eski cihazlar düşer). */
 function revokeOtherSessions(c: Context, userId: number) {
   const current = createHash("sha256").update(getCookie(c, SESSION_COOKIE) ?? "").digest("hex");
@@ -56,18 +71,20 @@ export const settingsRoutes = new Hono<AppEnv>()
   .get("/", (c) => {
     const s = getSettings();
     const local = listServers().find((x) => x.kind === "local");
+    // İzin listesi ve sunucu IP'si yönetici bilgisidir; üye yalnız genel alanları görür.
+    const admin = c.get("user").role === "admin";
     return c.json({
       panelDomain: s.panelDomain,
       panelHttps: s.panelHttps,
       panelWaf: s.panelWaf,
       panelIpAccess: s.panelIpAccess,
-      panelAllowIps: s.panelAllowIps,
+      panelAllowIps: admin ? s.panelAllowIps : [],
       // Panelin gördüğü istemci IP'si: izin listesine kendi adresini eklemek için.
       requesterIp: clientIp(c),
       // IP girişi sunucuda kullanılabilir mi (port .env'de kapalı değil, HTTPS açık, IP biliniyor) ve adresi.
       panelIpPort: config.panelIpPort,
       panelIpAvailable: Boolean(config.panelIpPort && local && local.https_mode !== "off" && local.public_ip),
-      localServerIp: local?.public_ip ?? null,
+      localServerIp: admin ? (local?.public_ip ?? null) : null,
       version: VERSION,
       timezone: s.timezone,
       uptimeEnabled: s.uptimeEnabled,
@@ -160,10 +177,7 @@ systemd-run --unit=xudbin-update --collect --description="Xudbin güncellemesi" 
     const user = c.get("user");
     const input = await body(c, z.object({ name: z.string().trim().min(1).max(100), email: z.email().max(254), password: z.string().max(256).optional() }));
     // E-posta giriş bilgisidir; değiştirmek için mevcut şifre istenir (açık bırakılmış bir oturumla hesap ele geçirilemesin).
-    if (input.email !== user.email) {
-      const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as { password_hash: string };
-      if (!input.password || !(await verifyPassword(input.password, row.password_hash))) throw new HttpError(403, "E-postayı değiştirmek için mevcut şifreni gir");
-    }
+    if (input.email !== user.email) await requireOwnPassword(user.id, input.password ?? "", "E-postayı değiştirmek için mevcut şifreni gir");
     try {
       db.prepare("UPDATE users SET name = ?, email = ? WHERE id = ?").run(input.name, input.email, user.id);
     } catch {
@@ -176,8 +190,7 @@ systemd-run --unit=xudbin-update --collect --description="Xudbin güncellemesi" 
   .put("/account/password", async (c) => {
     const user = c.get("user");
     const input = await body(c, z.object({ current: z.string().min(1).max(256), next: z.string().min(10, "Yeni şifre en az 10 karakter olmalı").max(256) }));
-    const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as { password_hash: string };
-    if (!(await verifyPassword(input.current, row.password_hash))) throw new HttpError(403, "Mevcut şifre hatalı");
+    await requireOwnPassword(user.id, input.current, "Mevcut şifre hatalı");
     db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?").run(await hashPassword(input.next), user.id);
     // Diğer cihazlardaki oturumları kapat.
     revokeOtherSessions(c, user.id);

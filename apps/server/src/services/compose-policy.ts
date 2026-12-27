@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { childEnv } from "../lib/child-env.js";
 
 /**
  * Compose dosyasında sunucunun kendisine ya da başka projelere erişim verebilecek ayarları bulur.
@@ -46,6 +47,22 @@ const BUILD_KEYS = new Set([
   "shm_size", "extra_hosts", "platforms", "pull", "no_cache", "tags", "additional_contexts", "secrets",
 ]);
 const LOGGING_DRIVERS = new Set(["json-file", "local", "none"]);
+/** Kayıt deposundaki önbellek. "local" panelin diskine yazar/okur, diğerleri panel sürecinin kimliğini kullanabilir. */
+const CACHE_TYPES = new Set(["registry", "inline"]);
+
+/**
+ * Panelin ve uygulamaların Docker ağındaki adları. Caddy bütün proje ağlarına bağlıdır ve hedefini adla bulur ("xudbin",
+ * "xb-<uygulama>-<deploy>"): aynı adı taşıyan bir servis, panelin ya da başka projenin trafiğini kendine çekebilirdi.
+ * Servis adı, ağ takma adı ve hostname'in üçü de Docker'da DNS adı olur.
+ */
+export const isReservedName = (name: unknown) => /^(?:xb-|xudbin)/i.test(String(name).trim());
+
+/**
+ * Sunucuda yerel duran panel imajları: "xudbin/<uygulama>:<deploy>" başka bir projenin kodunu taşır, "xudbin/caddy:1"
+ * bütün sitelerin önündeki Caddy'dir. Kullanılırsa kod sızar, aynı adla derlenirse üzerine yazılır.
+ */
+export const isReservedImage = (image: unknown) => /^(?:(?:docker\.io|index\.docker\.io)\/)?(?:library\/)?xudbin(?:[/:@]|$)/i.test(String(image).trim());
+const isPanelRelease = (image: unknown) => /^ghcr\.io\/furkan1116\/xudbin/i.test(String(image).trim());
 
 /**
  * Ham YAML: yalnız compose dosyasının kendi klasörü içindeki göreli yollar güvenli kabul edilir (., ./data gibi).
@@ -85,6 +102,8 @@ export function insideDir(base: string, p: unknown): boolean {
 type Mode = {
   pathOk: (p: unknown) => boolean;
   dockerfileOk: (context: unknown, dockerfile: unknown) => boolean;
+  /** Değer olduğu gibi denetlenebilir mi? Ham YAML'da `$` içeren ad, Compose açınca başka bir şeye dönüşebilir. */
+  literal: (v: unknown) => boolean;
   /** Compose'un kendi verdiği ad mı (config çıktısında her volume/ağ/sır "<proje>_<anahtar>" adını taşır)? */
   ownName: (key: string, name: unknown) => boolean;
 };
@@ -92,6 +111,7 @@ type Mode = {
 const STATIC_MODE: Mode = {
   pathOk: safeRelative,
   dockerfileOk: (_context, d) => typeof d === "string" && !d.includes("$") && !d.startsWith("/") && !d.split("/").includes(".."),
+  literal: (v) => !String(v).includes("$"),
   ownName: () => false,
 };
 
@@ -99,6 +119,7 @@ function configMode(base: string, project: string): Mode {
   return {
     pathOk: (p) => insideDir(base, p),
     dockerfileOk: (context, d) => typeof context === "string" && typeof d === "string" && insideDir(base, path.resolve(context, d)),
+    literal: () => true,
     ownName: (key, name) => name === `${project}_${key}`,
   };
 }
@@ -128,6 +149,26 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined 
 function checkFileRef(issues: string[], mode: Mode, at: string, what: string, p: unknown) {
   const file = isObj(p) ? p.path : p;
   if (!mode.pathOk(file)) issues.push(`${at}: ${what} compose klasörü dışını gösteriyor (${String(file)})`);
+}
+
+/** İmajın depo kısmı: "ghcr.io/a/b:${ETIKET}" → "ghcr.io/a/b". Etiketteki değişken zararsızdır. */
+const imageRepo = (image: unknown) => String(image).split(/[:@](?=[^/]*$)/)[0] ?? "";
+
+function checkNames(issues: string[], mode: Mode, at: string, what: string, names: unknown[]) {
+  for (const n of names) if (isReservedName(n) || !mode.literal(n)) issues.push(`${at}: ${what} "${String(n)}" panelin kullandığı adlarla çakışıyor (xb-..., xudbin...)`);
+}
+
+/** Derlemenin yazacağı ya da servisin çalıştıracağı imaj adları. */
+function checkImages(issues: string[], mode: Mode, at: string, what: string, images: unknown[], built: boolean) {
+  for (const i of images) if (isReservedImage(i) || (built && isPanelRelease(i)) || !mode.literal(imageRepo(i))) issues.push(`${at}: ${what} panelin yerel imajlarını gösteriyor (${String(i)})`);
+}
+
+/** `cache_from`/`cache_to`: düz imaj adı ya da kayıt deposu. */
+function checkCache(issues: string[], at: string, key: string, entries: unknown[]) {
+  for (const e of entries) {
+    const type = /(?:^|,)\s*type=([^,]*)/i.exec(String(e))?.[1]?.trim().toLowerCase();
+    if (type !== undefined && !CACHE_TYPES.has(type)) issues.push(`${at}: build.${key} type=${type}`);
+  }
 }
 
 /** Ham YAML için katı (statik) denetim: `docker compose config` çalıştırılamadığında kullanılır. */
@@ -169,6 +210,14 @@ function policyIssues(doc: Obj, mode: Mode): string[] {
       else if (!SERVICE_KEYS.has(key)) issues.push(`${at}: tanınmayan ayar "${key}"`);
     }
 
+    checkNames(issues, mode, at, "servis adı", [name]);
+    if (svc.hostname !== undefined) checkNames(issues, mode, at, "hostname", [svc.hostname]);
+    if (svc.image !== undefined) checkImages(issues, mode, at, "image", [svc.image], svc.build !== undefined);
+    // Konteyner açılış/kapanış komutları `docker exec` gibi çalışır; privileged olanı sunucuda root yetkisi verir.
+    for (const hook of ["post_start", "pre_stop"] as const) {
+      if (list(svc[hook]).some((h) => isObj(h) && h.privileged !== undefined && h.privileged !== false)) issues.push(`${at}: ${hook} privileged`);
+    }
+
     if (isObj(svc.extends) && svc.extends.file) issues.push(`${at}: extends ile başka dosya kullanılıyor`);
     if (Array.isArray(svc.security_opt) && svc.security_opt.some((o) => /unconfined|no-new-privileges[:=]false|seccomp|apparmor|label/i.test(String(o)))) {
       issues.push(`${at}: security_opt`);
@@ -208,6 +257,9 @@ function policyIssues(doc: Obj, mode: Mode): string[] {
       if (b.dockerfile !== undefined && !mode.dockerfileOk(b.context, b.dockerfile)) {
         issues.push(`${at}: build.dockerfile klasör dışını gösteriyor`);
       }
+      checkImages(issues, mode, at, "build.tags", list(b.tags), true);
+      checkCache(issues, at, "cache_from", list(b.cache_from));
+      checkCache(issues, at, "cache_to", list(b.cache_to));
       const extra = isObj(b.additional_contexts) ? Object.values(b.additional_contexts) : list(b.additional_contexts);
       for (const ctx of extra) {
         const s = String(ctx).includes("=") ? String(ctx).split("=").slice(1).join("=") : String(ctx);
@@ -221,6 +273,9 @@ function policyIssues(doc: Obj, mode: Mode): string[] {
     }
 
     const nets = Array.isArray(svc.networks) ? svc.networks : isObj(svc.networks) ? Object.keys(svc.networks) : [];
+    if (isObj(svc.networks)) {
+      for (const n of Object.values(svc.networks)) if (isObj(n)) checkNames(issues, mode, at, "ağ takma adı", list(n.aliases));
+    }
     for (const n of nets) if (n !== "default" && !declaredNetworks.has(String(n))) issues.push(`${at}: tanımlanmamış ağ "${String(n)}"`);
   }
 
@@ -266,7 +321,7 @@ function policyIssues(doc: Obj, mode: Mode): string[] {
 export function composeConfig(docker: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv; signal?: AbortSignal }): Promise<unknown> {
   return new Promise((resolve) => {
     const child = spawn(docker, [...args, "--profile", "*", "config", "--format", "json"], {
-      cwd: opts.cwd, env: { ...process.env, ...opts.env }, signal: opts.signal, stdio: ["ignore", "pipe", "ignore"],
+      cwd: opts.cwd, env: childEnv(opts.env), signal: opts.signal, stdio: ["ignore", "pipe", "ignore"],
     });
     let out = "";
     child.stdout.on("data", (d: Buffer) => (out += d.toString()));

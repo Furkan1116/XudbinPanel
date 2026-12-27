@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
-import { ENCRYPTED_EXT, encryptStream, openBackupPlain } from "../lib/backup-crypto.js";
+import { assertBackupReadable, ENCRYPTED_EXT, encryptStream, openBackupPlain } from "../lib/backup-crypto.js";
 import { config } from "../config.js";
 import { db } from "../db.js";
 import { s3Delete, s3Download, s3Upload } from "../lib/s3.js";
@@ -130,6 +130,8 @@ export function restoreVolumeBackup(appId: number, backupId: number) {
       fs.mkdirSync(path.dirname(full), { recursive: true });
       await s3Download(target, b.remote_key, full);
     }
+    // Bozuk ya da başka anahtarla şifrelenmiş yedek, uygulama durdurulup volume boşaltılmadan burada yakalanır.
+    await assertBackupReadable(full);
     const docker = dockerFor(getServer(app.server_id));
     const names = app.source_type === "compose" ? [] : [app.container, ...(JSON.parse(app.replica_containers || "[]") as string[])].filter((n): n is string => Boolean(n));
     if (app.source_type === "compose") await composeCommand(app, "stop");

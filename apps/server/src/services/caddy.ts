@@ -20,6 +20,8 @@ import {
 
 export const CADDY_CONTAINER = "xudbin-caddy";
 export const ACCESS_LOG = "/data/logs/access.log";
+/** Caddy'nin kestiği isteklerin işareti; otomatik ban ve güvenlik olayları bunu okur. */
+const BLOCK_HEADER = "X-Xudbin-Block";
 /** Caddy'nin konteyner içinde panel için IP üzerinden dinlediği port; sunucudaki karşılığı config.panelIpPort. */
 const PANEL_IP_LISTEN = 8443;
 /** Caddy konteynerinin hangi IP portuyla oluşturulduğu; değişince konteyner yeniden oluşturulur. */
@@ -548,12 +550,13 @@ export function buildCaddyConfig(server: ServerRow) {
               {
                 handler: "reverse_proxy",
                 upstreams: upstreams.map((dial) => ({ dial })),
+                // Engel işaretini yalnız Caddy koyar: uygulama kendi yanıtına yazıp ziyaretçilerini tüm sunucuda banlatamasın.
+                headers: { ...(relay?.headers as object | undefined), response: { delete: [BLOCK_HEADER] } },
                 // Birden çok kopyada: sırayla dağıt, hata veren kopyayı 30 sn devre dışı bırak, isteği diğerine yeniden dene.
                 ...(relay
                   ? {
                       // Çok sunuculu: hedefler sunucular (ağırlık = kopya sayısı), bağlantı şifreli; ulaşılamayan sunucu atlanır.
                       transport: relay.transport,
-                      headers: relay.headers,
                       load_balancing: { selection_policy: { policy: "weighted_round_robin", weights: relay.upstreams.map((u) => u.weight) }, retries: 2 },
                       health_checks: { passive: { fail_duration: "30s", max_fails: 1, unhealthy_status: [502, 503, 504] } },
                     }
