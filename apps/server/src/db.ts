@@ -494,6 +494,10 @@ export const migrations: string[] = [
   CREATE INDEX uptime_checks_app_at_ok ON uptime_checks(app_id, at, ok, ms);
   DROP INDEX uptime_checks_app_at;
   `,
+  // Güvenlik olaylarının türe göre süzülüp sayfalanması.
+  `
+  CREATE INDEX security_events_kind ON security_events(kind, id);
+  `,
 ];
 
 /** Migration'ları sırayla uygular (`upTo` verilirse yalnız o sürüme kadar; testler için). */

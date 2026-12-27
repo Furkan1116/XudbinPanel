@@ -3,6 +3,7 @@ import { isValidIpOrCidr } from "../lib/cidr.js";
 import { z } from "zod";
 import { db } from "../db.js";
 import { body, HttpError, idParam } from "../lib/http.js";
+import { paging } from "../lib/paging.js";
 import { getSettings, updateSettings } from "../lib/settings.js";
 import { applyToAllServers } from "../services/security.js";
 import { applyFix, computeScore } from "../services/posture.js";
@@ -69,27 +70,31 @@ export const securityRoutes = new Hono()
   })
 
   .get("/events", (c) => {
-    const limit = Math.min(Number(c.req.query("limit")) || 100, 500);
     const kind = c.req.query("kind");
     const ip = c.req.query("ip");
     const where: string[] = [];
     const params: (string | number)[] = [];
     if (kind) where.push("e.kind = ?"), params.push(kind);
     if (ip) where.push("e.ip = ?"), params.push(ip);
+    const filter = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    const { n } = db.prepare(`SELECT COUNT(*) AS n FROM security_events e ${filter}`).get(...params) as { n: number };
+    const { info, limit, offset } = paging(c, n, { max: 500 });
     const events = db
       .prepare(
         `SELECT e.id, e.ip, e.kind, e.method, e.path, e.status, e.host, e.user_agent AS userAgent, e.created_at AS createdAt, s.name AS serverName
          FROM security_events e LEFT JOIN servers s ON s.id = e.server_id
-         ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY e.id DESC LIMIT ?`,
+         ${filter} ORDER BY e.id DESC LIMIT ? OFFSET ?`,
       )
-      .all(...params, limit);
-    return c.json({ events });
+      .all(...params, limit, offset);
+    return c.json({ events, ...info });
   })
 
   .get("/blocked", (c) => {
     db.prepare("DELETE FROM blocked_ips WHERE expires_at IS NOT NULL AND expires_at < ?").run(Date.now());
-    const blocked = db.prepare("SELECT id, ip, reason, auto, expires_at AS expiresAt, created_at AS createdAt FROM blocked_ips ORDER BY id DESC").all();
-    return c.json({ blocked });
+    const { n } = db.prepare("SELECT COUNT(*) AS n FROM blocked_ips").get() as { n: number };
+    const { info, limit, offset } = paging(c, n);
+    const blocked = db.prepare("SELECT id, ip, reason, auto, expires_at AS expiresAt, created_at AS createdAt FROM blocked_ips ORDER BY id DESC LIMIT ? OFFSET ?").all(limit, offset);
+    return c.json({ blocked, ...info });
   })
 
   .post("/blocked", async (c) => {

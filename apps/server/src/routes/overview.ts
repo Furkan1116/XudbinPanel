@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { db } from "../db.js";
 import { SERVING_DOMAIN } from "../services/domain-policy.js";
 import { nextRun } from "../lib/cron.js";
+import { paging } from "../lib/paging.js";
 import type { AppEnv } from "../lib/types.js";
 import { accessibleProjectIds } from "../services/access.js";
 import { timeZone } from "../services/analytics.js";
@@ -19,33 +20,29 @@ const inProjects = (c: { get: (k: "user") => AppEnv["Variables"]["user"] }, col:
 export const overviewRoutes = new Hono<AppEnv>()
   .get("/deployments", (c) => {
     const status = c.req.query("status");
-    const limit = Math.min(Math.max(Number(c.req.query("limit")) || 50, 1), 200);
-    const before = Number(c.req.query("before")) || 0;
     const where = [inProjects(c, "a.project_id")];
     const params: (string | number)[] = [];
     if (status && ["queued", "running", "success", "failed", "cancelled"].includes(status)) {
       where.push("d.status = ?");
       params.push(status);
     }
-    if (before) {
-      where.push("d.id < ?");
-      params.push(before);
-    }
+    const { n } = db.prepare(`SELECT COUNT(*) AS n FROM deployments d JOIN apps a ON a.id = d.app_id WHERE ${where.join(" AND ")}`).get(...params) as { n: number };
+    const { info, limit, offset } = paging(c, n);
     const deployments = db
       .prepare(
         `SELECT d.id, d.status, d.trigger, d.title, d.commit_sha AS commitSha, d.started_at AS startedAt, d.finished_at AS finishedAt,
                 a.id AS appId, a.name AS appName, a.framework, p.id AS projectId, p.name AS projectName, s.name AS serverName
          FROM deployments d JOIN apps a ON a.id = d.app_id JOIN projects p ON p.id = a.project_id JOIN servers s ON s.id = a.server_id
-         WHERE ${where.join(" AND ")} ORDER BY d.id DESC LIMIT ?`,
+         WHERE ${where.join(" AND ")} ORDER BY d.id DESC LIMIT ? OFFSET ?`,
       )
-      .all(...params, limit);
+      .all(...params, limit, offset);
     const counts = db
       .prepare(
         `SELECT d.status, COUNT(*) AS n FROM deployments d JOIN apps a ON a.id = d.app_id
          WHERE ${inProjects(c, "a.project_id")} AND d.started_at > ? GROUP BY d.status`,
       )
       .all(Date.now() - 7 * 86_400_000) as { status: string; n: number }[];
-    return c.json({ deployments, last7d: Object.fromEntries(counts.map((r) => [r.status, r.n])) });
+    return c.json({ deployments, ...info, last7d: Object.fromEntries(counts.map((r) => [r.status, r.n])) });
   })
 
   .get("/databases", (c) => {

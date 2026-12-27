@@ -64,21 +64,24 @@ on("GET", "/analytics/down", () => ({
     .map((i) => ({ appId: i.appId, name: D.apps.find((a) => a.id === i.appId)!.name, since: i.startedAt, reason: i.reason })),
 }));
 
+/** Sunucudaki paging() ile aynı yanıt alanları. */
+function paged<T>(rows: T[], query: URLSearchParams, size = 25, page = 1) {
+  const pageSize = Number(query.get("limit")) || size;
+  const at = Math.min(Number(query.get("page")) || page, Math.max(1, Math.ceil(rows.length / pageSize)));
+  return { rows: rows.slice((at - 1) * pageSize, at * pageSize), info: { total: rows.length, page: at, pageSize } };
+}
+
 on("GET", "/overview/deployments", ({ query }) => {
   const status = query.get("status");
-  const limit = Number(query.get("limit") ?? 50);
-  const before = Number(query.get("before") ?? 0);
-  const rows = D.deployments
-    .filter((d) => (!status || d.status === status) && (!before || d.id < before))
-    .slice(0, limit)
-    .map((d) => {
+  const list = paged(D.deployments.filter((d) => !status || d.status === status), query);
+  const rows = list.rows.map((d) => {
       const a = D.apps.find((x) => x.id === d.appId)!;
       return { ...strip(d), appId: a.id, appName: a.name, framework: a.sourceType === "git" || a.sourceType === "upload" ? a.framework : null, projectId: a.projectId, projectName: projectName(a.projectId), serverName: a.server.name };
     });
   const week = D.deployments.filter((d) => d.startedAt > Date.now() - 7 * D.DAY);
   const last7d: Record<string, number> = {};
   for (const d of week) last7d[d.status] = (last7d[d.status] ?? 0) + 1;
-  return { deployments: rows, last7d };
+  return { deployments: rows, ...list.info, last7d };
 });
 
 on("GET", "/overview/databases", () => ({
@@ -251,6 +254,12 @@ on("GET", "/apps/:id/stats", ({ params }) => {
   return { stats: { cpu: Math.abs(Math.sin(t / 7 + a.id)) * 6 + 0.4, memory: Math.round(mem * (0.38 + 0.04 * Math.sin(t / 11 + a.id))), memoryLimit: mem } };
 });
 on("GET", "/apps/:id/uptime", ({ params }) => D.uptimeOf(findApp(params.id!).id));
+on("GET", "/apps/:id/deployments", ({ params, query }) => {
+  const all = D.deployments.filter((d) => d.appId === num(params.id));
+  const at = all.findIndex((d) => d.id === Number(query.get("d")));
+  const list = paged(all, query, 6, Math.floor(Math.max(at, 0) / 6) + 1);
+  return { deployments: list.rows.map(strip), ...list.info };
+});
 on("GET", "/apps/:id/volume-backups", ({ params }) => D.volumeBackups(findApp(params.id!).id));
 on("GET", "/apps/:id/cron", ({ params }) => {
   const id = findApp(params.id!).id;
@@ -345,10 +354,13 @@ on("GET", "/security/summary", ({ query }) => D.securitySummary(Number(query.get
 on("GET", "/security/score", () => D.securityScore());
 on("GET", "/security/events", ({ query }) => {
   const kind = query.get("kind");
-  const limit = Number(query.get("limit") ?? 200);
-  return { events: D.securityEvents.filter((e) => !kind || e.kind === kind).slice(0, limit) };
+  const list = paged(D.securityEvents.filter((e) => !kind || e.kind === kind), query);
+  return { events: list.rows, ...list.info };
 });
-on("GET", "/security/blocked", () => ({ blocked: D.blockedIps }));
+on("GET", "/security/blocked", ({ query }) => {
+  const list = paged(D.blockedIps, query);
+  return { blocked: list.rows, ...list.info };
+});
 on("GET", "/security/settings", () => ({ autoBanEnabled: true, autoBanThreshold: 30, autoBanWindowMin: 10, autoBanDurationH: 24 }));
 
 // --- Analitik ---------------------------------------------------------------
@@ -385,10 +397,8 @@ on("GET", "/settings/registries", () => ({
 }));
 on("GET", "/settings/audit", ({ query }) => {
   const q = (query.get("q") ?? "").toLowerCase();
-  const before = Number(query.get("before") ?? 0);
-  return {
-    entries: D.auditEntries.filter((e) => (!before || e.id < before) && (!q || [e.email, e.action, e.path, e.ip].some((x) => x?.toLowerCase().includes(q)))).slice(0, 100),
-  };
+  const list = paged(D.auditEntries.filter((e) => !q || [e.email, e.action, e.path, e.ip].some((x) => x?.toLowerCase().includes(q))), query);
+  return { entries: list.rows, ...list.info };
 });
 
 // --- Zararsız yazma istekleri -----------------------------------------------

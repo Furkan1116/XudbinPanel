@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { Pagination, usePaged } from "@/components/Pagination";
 import { Button, Field, Notice, PageLoading, Section, StatusBadge, Toggle, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dateTime, formatBytes, timeAgo } from "@/lib/format";
@@ -86,6 +87,7 @@ function Offsite({ data }: { data: BackupData }) {
 }
 
 function PanelBackup({ data }: { data: BackupData }) {
+  const { rows, pager } = usePaged(data.panelBackups);
   const [pass, setPass] = useState("");
   const [intervalH, setIntervalH] = useState(String(data.panelBackup.intervalH));
   const [keep, setKeep] = useState(String(data.panelBackup.keep));
@@ -123,26 +125,29 @@ function PanelBackup({ data }: { data: BackupData }) {
       </div>
 
       {data.panelBackups.length > 0 && (
-        <div className="panel mt-4 divide-y divide-line">
-          {data.panelBackups.map((b) => (
-            <div key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-[13px]">{b.file}</div>
-                <div className="text-[13px] text-faint">
-                  {dateTime(b.createdAt)}
-                  {b.status === "success" ? `, ${formatBytes(b.size)}` : ""}
-                  {b.remote ? `, ${t("uzak depolamada")} ✓` : ""}
+        <div data-paged className="mt-4 scroll-mt-20">
+          <div className="panel divide-y divide-line">
+            {rows.map((b) => (
+              <div key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-mono text-[13px]">{b.file}</div>
+                  <div className="text-[13px] text-faint">
+                    {dateTime(b.createdAt)}
+                    {b.status === "success" ? `, ${formatBytes(b.size)}` : ""}
+                    {b.remote ? `, ${t("uzak depolamada")} ✓` : ""}
+                  </div>
+                  {(b.error || b.remoteError) && <div className="text-[13px] text-danger">{b.error ?? b.remoteError}</div>}
                 </div>
-                {(b.error || b.remoteError) && <div className="text-[13px] text-danger">{b.error ?? b.remoteError}</div>}
+                <StatusBadge status={b.status} />
+                {b.status === "success" && (
+                  <a href={`/api/settings/backup/panel/${b.id}/download`} className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
+                    <Download className="size-4" /> {t("İndir")}
+                  </a>
+                )}
               </div>
-              <StatusBadge status={b.status} />
-              {b.status === "success" && (
-                <a href={`/api/settings/backup/panel/${b.id}/download`} className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
-                  <Download className="size-4" /> {t("İndir")}
-                </a>
-              )}
-            </div>
-          ))}
+            ))}
+          </div>
+          <Pagination {...pager} />
         </div>
       )}
       <p className="mt-3 text-[13px] text-faint">

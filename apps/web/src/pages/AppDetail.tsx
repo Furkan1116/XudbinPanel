@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -6,6 +6,7 @@ import { CronJobs } from "@/components/CronJobs";
 import { DeployDoctor } from "@/components/DeployDoctor";
 import { DropZone, uploadZip } from "@/components/DropZone";
 import { ImageScan } from "@/components/ImageScan";
+import { type PageInfo, Pagination } from "@/components/Pagination";
 import { DeploymentPreflight, PreflightCard } from "@/components/Preflight";
 import { UptimeCard } from "@/components/UptimeCard";
 import { VolumeBackups } from "@/components/VolumeBackups";
@@ -271,11 +272,20 @@ function Row({ label, value, hint, mono }: { label: string; value: string; hint?
 // ---------------------------------------------------------------------------
 
 function Deployments({ data }: { data: AppData }) {
-  const { app, deployments } = data;
+  const { app } = data;
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const selected = Number(params.get("d")) || deployments[0]?.id;
-  const dep = deployments.find((d) => d.id === selected);
+  // Adreste yalnız deploy numarası varsa (Dağıtımlar'dan gelindiyse) sunucu o deploy'un bulunduğu sayfayı döndürür.
+  const wanted = params.get("page") ? `page=${params.get("page")}` : `d=${params.get("d") ?? ""}`;
+  const list = useQuery({
+    queryKey: ["app", app.id, "deployments", wanted],
+    queryFn: () => api.get<{ deployments: Deployment[] } & PageInfo>(`/apps/${app.id}/deployments?${wanted}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: app.status === "deploying" ? 2000 : 8000,
+  });
+  const deployments = list.data?.deployments ?? [];
+  const dep = deployments.find((d) => d.id === Number(params.get("d"))) ?? deployments[0];
+  const selected = dep?.id;
   const rollback = useAction((depId: number) => api.post<{ deploymentId: number }>(`/apps/${app.id}/rollback/${depId}`), {
     success: t("Geri dönüş başladı"),
     invalidate: [["app", app.id]],
@@ -283,25 +293,29 @@ function Deployments({ data }: { data: AppData }) {
   });
   const cancel = useAction((depId: number) => api.post(`/deployments/${depId}/cancel`), { success: t("Deploy iptal edildi"), invalidate: [["app", app.id]] });
 
+  if (!list.data) return <PageLoading />;
   if (!deployments.length) return <Notice tone="info" title={t("Henüz deploy yok")}>{t("Sağ üstteki \"Deploy et\" ile ilk sürümü yayınla.")}</Notice>;
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[17rem_1fr]">
-      <div className="panel max-h-[34rem] divide-y divide-line overflow-auto">
-        {deployments.map((d) => (
-          <button
-            key={d.id}
-            onClick={() => setParams({ tab: "deployments", d: String(d.id) }, { replace: true })}
-            className={`block w-full px-4 py-3 text-left transition-colors ${d.id === selected ? "bg-surface-2" : "hover:bg-surface-2/50"}`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[14px] font-medium">#{d.id}</span>
-              <StatusBadge status={d.status} />
-            </div>
-            <div className="mt-0.5 truncate text-[13px] text-muted">{d.title || { manual: t("Elle başlatıldı"), webhook: t("Git push"), rollback: t("Geri dönüş") }[d.trigger]}</div>
-            <div className="mt-0.5 text-[12px] text-faint">{dateTime(d.startedAt)}, {duration(d.startedAt, d.finishedAt)}</div>
-          </button>
-        ))}
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <div data-paged className="scroll-mt-20">
+        <div className="panel divide-y divide-line overflow-hidden">
+          {deployments.map((d) => (
+            <button
+              key={d.id}
+              onClick={() => setParams({ tab: "deployments", d: String(d.id), page: String(list.data.page) }, { replace: true })}
+              className={`block w-full px-4 py-3 text-left transition-colors ${d.id === selected ? "bg-surface-2" : "hover:bg-surface-2/50"}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[14px] font-medium">#{d.id}</span>
+                <StatusBadge status={d.status} />
+              </div>
+              <div className="mt-0.5 truncate text-[13px] text-muted">{d.title || { manual: t("Elle başlatıldı"), webhook: t("Git push"), rollback: t("Geri dönüş") }[d.trigger]}</div>
+              <div className="mt-0.5 text-[12px] text-faint">{dateTime(d.startedAt)}, {duration(d.startedAt, d.finishedAt)}</div>
+            </button>
+          ))}
+        </div>
+        <Pagination compact {...list.data} onPage={(page) => setParams({ tab: "deployments", page: String(page) }, { replace: true })} />
       </div>
       {dep && (
         <div className="min-w-0">

@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useSearchParams } from "react-router";
+import { type PageInfo, Pagination, useListParams } from "@/components/Pagination";
 import { SecurityScore } from "@/components/SecurityScore";
 import { Button, Dialog, Field, Notice, PageHeader, PageLoading, Section, Tabs, Toggle, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -189,12 +190,19 @@ function RankList({ title, rows, mono }: { title: string; rows: { key: string; n
 }
 
 function Events() {
-  const [kind, setKind] = useState("");
-  const { data } = useQuery({ queryKey: ["security", "events", kind], queryFn: () => api.get<{ events: Event[] }>(`/security/events?limit=200${kind ? `&kind=${kind}` : ""}`), refetchInterval: 20_000 });
+  const list = useListParams();
+  const kind = list.get("kind");
+  const { data } = useQuery({
+    queryKey: ["security", "events", kind, list.page],
+    queryFn: () => api.get<{ events: Event[] } & PageInfo>(`/security/events?limit=25&page=${list.page}${kind ? `&kind=${kind}` : ""}`),
+    placeholderData: keepPreviousData,
+    // Yalnız ilk sayfa kendiliğinden yenilenir; eski kayıtlar okunurken satırlar kaymasın.
+    refetchInterval: list.page === 1 ? 20_000 : false,
+  });
   return (
     <>
       <div className="mb-4">
-        <select className="input w-auto" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t("Olay türü")}>
+        <select className="input w-auto" value={kind} onChange={(e) => list.setFilter("kind", e.target.value)} aria-label={t("Olay türü")}>
           <option value="">{t("Tüm olaylar")}</option>
           {Object.entries(KIND).map(([k, v]) => (
             <option key={k} value={k}>{v}</option>
@@ -206,32 +214,39 @@ function Events() {
       ) : data.events.length === 0 ? (
         <div className="panel px-5 py-6 text-[14px] text-muted">{t("Olay yok.")}</div>
       ) : (
-        <div className="panel overflow-x-auto">
-          <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-line text-muted">
-              <tr>
-                <th className="px-4 py-2.5 font-normal">{t("Zaman")}</th>
-                <th className="px-4 py-2.5 font-normal">{t("Tür")}</th>
-                <th className="px-4 py-2.5 font-normal">{t("IP")}</th>
-                <th className="px-4 py-2.5 font-normal">{t("İstek")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {data.events.map((e) => (
-                <tr key={e.id} className="align-top">
-                  <td className="px-4 py-2.5 whitespace-nowrap text-muted">{dateTime(e.createdAt)}</td>
-                  <td className="px-4 py-2.5 whitespace-nowrap">{t(KIND[e.kind] ?? e.kind)}</td>
-                  <td className="px-4 py-2.5 font-mono whitespace-nowrap">{e.ip}</td>
-                  <td className="max-w-[28rem] px-4 py-2.5">
-                    <div className="truncate font-mono" title={e.path ?? ""}>
-                      {e.method} {e.host ? `${e.host}` : ""}{e.path}
-                    </div>
-                    {e.userAgent && <div className="truncate text-faint" title={e.userAgent}>{e.userAgent}</div>}
-                  </td>
+        <div data-paged className="scroll-mt-20">
+          <div className="panel overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead className="border-b border-line text-muted">
+                <tr>
+                  <th className="px-4 py-2.5 font-normal max-sm:px-3">{t("Zaman")}</th>
+                  <th className="px-4 py-2.5 font-normal max-sm:px-0">{t("Tür")}</th>
+                  <th className="px-4 py-2.5 font-normal max-sm:px-3">{t("IP")}</th>
+                  <th className="px-4 py-2.5 font-normal max-sm:hidden">{t("İstek")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {data.events.map((e) => (
+                  <tr key={e.id} className="align-top">
+                    <td className="px-4 py-2.5 whitespace-nowrap text-muted max-sm:px-3">{dateTime(e.createdAt)}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap max-sm:px-0">
+                      {t(KIND[e.kind] ?? e.kind)}
+                      {/* Telefonda "İstek" sütunu sığmaz; adres türün altında gösterilir. */}
+                      <div className="max-w-[7.5rem] truncate font-mono text-[12px] text-muted sm:hidden" title={e.path ?? ""}>{e.path}</div>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono whitespace-nowrap max-sm:px-3 max-sm:text-[12px]">{e.ip}</td>
+                    <td className="max-w-[28rem] px-4 py-2.5 max-sm:hidden">
+                      <div className="truncate font-mono" title={e.path ?? ""}>
+                        {e.method} {e.host ? `${e.host}` : ""}{e.path}
+                      </div>
+                      {e.userAgent && <div className="truncate text-faint" title={e.userAgent}>{e.userAgent}</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination {...data} onPage={list.setPage} />
         </div>
       )}
     </>
@@ -240,7 +255,13 @@ function Events() {
 
 function BlockedList() {
   const [adding, setAdding] = useState(false);
-  const { data } = useQuery({ queryKey: ["security", "blocked"], queryFn: () => api.get<{ blocked: Blocked[] }>("/security/blocked"), refetchInterval: 20_000 });
+  const list = useListParams();
+  const { data } = useQuery({
+    queryKey: ["security", "blocked", list.page],
+    queryFn: () => api.get<{ blocked: Blocked[] } & PageInfo>(`/security/blocked?limit=25&page=${list.page}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: 20_000,
+  });
   const remove = useAction((id: number) => api.del(`/security/blocked/${id}`), { success: t("Ban kaldırıldı"), invalidate: [["security"]] });
   return (
     <>
@@ -253,20 +274,23 @@ function BlockedList() {
       ) : data.blocked.length === 0 ? (
         <div className="panel px-5 py-6 text-[14px] text-muted">{t("Banlı IP yok.")}</div>
       ) : (
-        <div className="panel divide-y divide-line">
-          {data.blocked.map((b) => (
-            <div key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="font-mono text-[14px]">{b.ip}</div>
-                <div className="text-[13px] text-muted">
-                  {b.reason}
-                  {b.auto ? t(", otomatik") : ""}
+        <div data-paged className="scroll-mt-20">
+          <div className="panel divide-y divide-line">
+            {data.blocked.map((b) => (
+              <div key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="font-mono text-[14px]">{b.ip}</div>
+                  <div className="text-[13px] text-muted">
+                    {b.reason}
+                    {b.auto ? t(", otomatik") : ""}
+                  </div>
                 </div>
+                <span className="text-[13px] text-faint">{b.expiresAt ? t("{date} tarihine kadar", { date: new Date(b.expiresAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }) : t("Süresiz")}</span>
+                <Button size="sm" variant="ghost" onClick={() => remove.mutate(b.id)}>{t("Banı kaldır")}</Button>
               </div>
-              <span className="text-[13px] text-faint">{b.expiresAt ? t("{date} tarihine kadar", { date: new Date(b.expiresAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }) : t("Süresiz")}</span>
-              <Button size="sm" variant="ghost" onClick={() => remove.mutate(b.id)}>{t("Banı kaldır")}</Button>
-            </div>
-          ))}
+            ))}
+          </div>
+          <Pagination {...data} onPage={list.setPage} />
         </div>
       )}
       <BlockDialog ip={adding ? "" : null} onClose={() => setAdding(false)} />

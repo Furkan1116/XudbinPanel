@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import { LogViewer } from "@/components/LogViewer";
 import { ResourceChart } from "@/components/ResourceChart";
 import { ServerMeters } from "@/components/ServerMeters";
+import { Pagination, usePaged } from "@/components/Pagination";
 import { Button, ConfirmDialog, CopyField, Dialog, Field, Notice, PageHeader, PageLoading, Section, StatusBadge, Tabs, useAction } from "@/components/ui";
 import { api, type Container, type DockerInfo, type Server, type ServerStats } from "@/lib/api";
 import { formatBytes, formatUptime } from "@/lib/format";
@@ -229,6 +230,7 @@ function Containers({ server }: { server: Server }) {
     success: t("İşlem tamamlandı"),
     invalidate: [["server", server.id, "containers"]],
   });
+  const { rows, pager } = usePaged(data?.containers ?? [], 15);
   if (error) return <Notice tone="danger" title={t("Konteynerler alınamadı")}>{error.message}</Notice>;
   if (!data) return <div className="panel h-40 animate-pulse" />;
   // Panelin kendisi ve Xudbin'in yönettiği konteynerler buradan başlatılıp durdurulmaz (kendi sayfaları var).
@@ -236,45 +238,48 @@ function Containers({ server }: { server: Server }) {
   return (
     <>
       <DiskUsage server={server} />
-      <div className="panel mt-6 overflow-x-auto">
-        <table className="w-full text-left text-[14px]">
-          <thead className="border-b border-line text-[13px] text-muted">
-            <tr>
-              <th className="px-5 py-2.5 font-normal">{t("Ad")}</th>
-              <th className="hidden px-5 py-2.5 font-normal md:table-cell">{t("İmaj")}</th>
-              <th className="px-5 py-2.5 font-normal">{t("Durum")}</th>
-              <th className="px-5 py-2.5 text-right font-normal">{t("İşlemler")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {data.containers.map((c) => (
-              <tr key={c.id}>
-                <td className="px-5 py-3">
-                  <div className="font-medium">{c.name}</div>
-                  <div className="text-[12px] text-faint">{c.managed ? t("Xudbin tarafından yönetiliyor") : t("Xudbin dışında oluşturulmuş")}</div>
-                </td>
-                <td className="hidden max-w-[16rem] truncate px-5 py-3 font-mono text-[13px] text-muted md:table-cell">{c.image}</td>
-                <td className="px-5 py-3">
-                  <StatusBadge status={c.state} label={c.status} />
-                </td>
-                <td className="px-5 py-3">
-                  <div className="flex justify-end gap-1.5">
-                    <Button size="sm" variant="ghost" onClick={() => setLogsOf(c)}>{t("Loglar")}</Button>
-                    {controllable(c) &&
-                      (c.state === "running" ? (
-                        <>
-                          <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ name: c.name, action: "restart" })}>{t("Yeniden başlat")}</Button>
-                          <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ name: c.name, action: "stop" })}>{t("Durdur")}</Button>
-                        </>
-                      ) : (
-                        <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ name: c.name, action: "start" })}>{t("Başlat")}</Button>
-                      ))}
-                  </div>
-                </td>
+      <div data-paged className="mt-6 scroll-mt-20">
+        <div className="panel overflow-x-auto">
+          <table className="w-full text-left text-[14px]">
+            <thead className="border-b border-line text-[13px] text-muted">
+              <tr>
+                <th className="px-5 py-2.5 font-normal">{t("Ad")}</th>
+                <th className="hidden px-5 py-2.5 font-normal md:table-cell">{t("İmaj")}</th>
+                <th className="px-5 py-2.5 font-normal">{t("Durum")}</th>
+                <th className="px-5 py-2.5 text-right font-normal">{t("İşlemler")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((c) => (
+                <tr key={c.id}>
+                  <td className="px-5 py-3">
+                    <div className="font-medium">{c.name}</div>
+                    <div className="text-[12px] text-faint">{c.managed ? t("Xudbin tarafından yönetiliyor") : t("Xudbin dışında oluşturulmuş")}</div>
+                  </td>
+                  <td className="hidden max-w-[16rem] truncate px-5 py-3 font-mono text-[13px] text-muted md:table-cell">{c.image}</td>
+                  <td className="px-5 py-3">
+                    <StatusBadge status={c.state} label={c.status} />
+                  </td>
+                  <td className="px-5 py-3">
+                    <div className="flex justify-end gap-1.5">
+                      <Button size="sm" variant="ghost" onClick={() => setLogsOf(c)}>{t("Loglar")}</Button>
+                      {controllable(c) &&
+                        (c.state === "running" ? (
+                          <>
+                            <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ name: c.name, action: "restart" })}>{t("Yeniden başlat")}</Button>
+                            <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ name: c.name, action: "stop" })}>{t("Durdur")}</Button>
+                          </>
+                        ) : (
+                          <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ name: c.name, action: "start" })}>{t("Başlat")}</Button>
+                        ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Pagination {...pager} />
       </div>
       <Dialog open={logsOf !== null} onClose={() => setLogsOf(null)} title={logsOf?.name ?? ""} description={t("Son 300 satır")} wide>
         {logsOf && <ContainerLogs serverId={server.id} name={logsOf.name} />}

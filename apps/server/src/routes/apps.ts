@@ -9,6 +9,7 @@ import { db } from "../db.js";
 import { decrypt, encrypt, randomAlnum, randomToken } from "../lib/crypto.js";
 import { bus } from "../lib/events.js";
 import { body, HttpError, idParam, must } from "../lib/http.js";
+import { paging } from "../lib/paging.js";
 import { resolveInside } from "../lib/paths.js";
 import type { AppEnv } from "../lib/types.js";
 import { makeSlug } from "../lib/slug.js";
@@ -192,6 +193,21 @@ function loadApp(id: number) {
   return must(getApp(id), "Uygulama bulunamadı");
 }
 
+function appDeployments(appId: number, limit: number, offset = 0) {
+  return db
+    .prepare(
+      `SELECT id, status, trigger, title, commit_sha AS commitSha, image, started_at AS startedAt, finished_at AS finishedAt, diagnosis, preflight
+       FROM deployments WHERE app_id = ? ORDER BY id DESC LIMIT ? OFFSET ?`,
+    )
+    .all(appId, limit, offset)
+    .map((d) => {
+      const { preflight, ...row } = d as { diagnosis: string | null; preflight: string | null };
+      // Yayın kontrolünün yalnız özeti; bulgular /deployments/:id/preflight ucundan okunur.
+      const report = parseReport(preflight);
+      return { ...row, diagnosis: row.diagnosis ? (JSON.parse(row.diagnosis) as Finding[]) : null, preflight: report ? { outcome: report.outcome ?? null, counts: report.counts } : null };
+    });
+}
+
 /** Görev komutu uygulamanın konteynerinde çalışır: "sunucu erişimi" açıksa sunucuda root olabilir, yalnız yönetici. */
 function requireCronWrite(c: Context<AppEnv>, app: { host_access: number }) {
   if (hostShellLocked(c, app)) throw new HttpError(403, "Bu uygulamada sunucu erişimi açık; zamanlanmış görev ekleme, düzenleme ve çalıştırma yalnız yöneticiye açık");
@@ -260,15 +276,7 @@ export const appRoutes = new Hono<AppEnv>()
 
   .get("/:id", (c) => {
     const app = loadApp(idParam(c));
-    const deployments = db
-      .prepare("SELECT id, status, trigger, title, commit_sha AS commitSha, image, started_at AS startedAt, finished_at AS finishedAt, diagnosis, preflight FROM deployments WHERE app_id = ? ORDER BY id DESC LIMIT 30")
-      .all(app.id)
-      .map((d) => {
-        const { preflight, ...row } = d as { diagnosis: string | null; preflight: string | null };
-        // Yayın kontrolünün yalnız özeti; bulgular /deployments/:id/preflight ucundan okunur.
-        const report = parseReport(preflight);
-        return { ...row, diagnosis: row.diagnosis ? (JSON.parse(row.diagnosis) as Finding[]) : null, preflight: report ? { outcome: report.outcome ?? null, counts: report.counts } : null };
-      });
+    const deployments = appDeployments(app.id, 30);
     // Okuma yetkisi sır yetkisi değildir: izleyici ve salt okunur anahtar env/önizleme env/webhook sırrını görmez.
     const secrets = secretsVisible(c, app.project_id);
     return c.json({
@@ -278,6 +286,18 @@ export const appRoutes = new Hono<AppEnv>()
       secretsHidden: !secrets,
       deployments,
     });
+  })
+
+  // Uygulamanın bütün deploy'ları, sayfa sayfa. `d` verilirse (başka sayfadan gelen bağlantı) o deploy'un sayfası döner.
+  .get("/:id/deployments", (c) => {
+    const app = loadApp(idParam(c));
+    const size = 6;
+    const d = Number(c.req.query("d")) || 0;
+    const { total, newer, own } = db
+      .prepare("SELECT COUNT(*) AS total, COALESCE(SUM(id > ?), 0) AS newer, COALESCE(SUM(id = ?), 0) AS own FROM deployments WHERE app_id = ?")
+      .get(d, d, app.id) as { total: number; newer: number; own: number };
+    const { info, limit, offset } = paging(c, total, { size, page: own ? Math.floor(newer / size) + 1 : 1 });
+    return c.json({ deployments: appDeployments(app.id, limit, offset), ...info });
   })
 
   .patch("/:id", async (c) => {

@@ -12,6 +12,7 @@ import { generateTotpSecret, totpUri, verifyTotp } from "../auth/totp.js";
 import { db } from "../db.js";
 import { decrypt, encrypt } from "../lib/crypto.js";
 import { body, HttpError, idParam } from "../lib/http.js";
+import { paging } from "../lib/paging.js";
 import { getSettings, updateSettings } from "../lib/settings.js";
 import { VERSION } from "../lib/version.js";
 import { updateInfo } from "../lib/update-check.js";
@@ -387,14 +388,14 @@ systemd-run --unit=xudbin-update --collect --description="Xudbin güncellemesi" 
   // --- İşlem kaydı (yalnız yönetici) ---------------------------------------------------------
   .get("/audit", (c) => {
     const q = c.req.query("q")?.trim();
-    const before = Number(c.req.query("before")) || Number.MAX_SAFE_INTEGER;
-    const rows = db
-      .prepare(
-        `SELECT id, user_email AS email, action, method, path, status, ip, via, created_at AS createdAt FROM audit_log
-         WHERE id < ? ${q ? "AND (user_email LIKE ? OR action LIKE ? OR path LIKE ? OR ip LIKE ?)" : ""} ORDER BY id DESC LIMIT 100`,
-      )
-      .all(before, ...(q ? [`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`] : []));
-    return c.json({ entries: rows });
+    const filter = q ? "WHERE user_email LIKE ? OR action LIKE ? OR path LIKE ? OR ip LIKE ?" : "";
+    const params = q ? Array<string>(4).fill(`%${q}%`) : [];
+    const { n } = db.prepare(`SELECT COUNT(*) AS n FROM audit_log ${filter}`).get(...params) as { n: number };
+    const { info, limit, offset } = paging(c, n);
+    const entries = db
+      .prepare(`SELECT id, user_email AS email, action, method, path, status, ip, via, created_at AS createdAt FROM audit_log ${filter} ORDER BY id DESC LIMIT ? OFFSET ?`)
+      .all(...params, limit, offset);
+    return c.json({ entries, ...info });
   })
 
   // --- Yedekleme: uzak depolama, panel yedeği, doğrulama sıklığı ---------------------------

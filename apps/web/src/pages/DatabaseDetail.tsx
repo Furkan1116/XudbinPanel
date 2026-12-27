@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { LogViewer } from "@/components/LogViewer";
+import { Pagination, usePaged } from "@/components/Pagination";
 import { Button, ConfirmDialog, CopyField, Field, Notice, PageHeader, PageLoading, Section, StatusBadge, Tabs, Toggle, useAction } from "@/components/ui";
 import { api, type Backup, type Database } from "@/lib/api";
 import { dateTime, formatBytes, timeAgo } from "@/lib/format";
@@ -99,6 +100,7 @@ function Connection({ d }: { d: Database }) {
 }
 
 function Backups({ d, backups }: { d: Database; backups: Backup[] }) {
+  const { rows, pager } = usePaged(backups);
   const [restore, setRestore] = useState<Backup | null>(null);
   const [schedule, setSchedule] = useState({ on: d.backupIntervalH > 0, hours: String(d.backupIntervalH || 24), keep: String(d.backupKeep) });
   const create = useAction(() => api.post(`/databases/${d.id}/backups`), { success: t("Yedek alındı"), invalidate: [["database", d.id]] });
@@ -133,37 +135,40 @@ function Backups({ d, backups }: { d: Database; backups: Backup[] }) {
         {backups.length === 0 ? (
           <div className="panel px-5 py-6 text-[14px] text-muted">{t("Henüz yedek yok.")}</div>
         ) : (
-          <div className="panel divide-y divide-line">
-            {backups.map((b) => (
-              <div key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-                <div className="min-w-[16rem] flex-1">
-                  <div className="truncate font-mono text-[13px]">{b.file}</div>
-                  <div className="text-[13px] text-faint">{dateTime(b.createdAt)}{b.status === "success" ? `, ${formatBytes(b.size)}` : ""}</div>
-                  {b.error && <div className="text-[13px] text-danger">{b.error}</div>}
+          <div data-paged className="scroll-mt-20">
+            <div className="panel divide-y divide-line">
+              {rows.map((b) => (
+                <div key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                  <div className="min-w-[16rem] flex-1">
+                    <div className="truncate font-mono text-[13px]">{b.file}</div>
+                    <div className="text-[13px] text-faint">{dateTime(b.createdAt)}{b.status === "success" ? `, ${formatBytes(b.size)}` : ""}</div>
+                    {b.error && <div className="text-[13px] text-danger">{b.error}</div>}
+                    {b.status === "success" && (
+                      <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px]">
+                        {b.remote ? <span className="text-muted">{t("Uzak depolamada")} ✓</span> : b.remoteError ? <span className="text-danger">{t("Uzağa yüklenemedi")}: {b.remoteError}</span> : null}
+                        {b.verifyStatus === "running" && <span className="text-muted">{t("Doğrulanıyor...")}</span>}
+                        {b.verifyStatus === "success" && <span className="text-muted">{t("Doğrulandı")} ✓ {b.verifyNote}{b.verifiedAt ? `, ${timeAgo(b.verifiedAt)}` : ""}</span>}
+                        {b.verifyStatus === "failed" && <span className="text-danger">{t("Doğrulama başarısız")}: {b.verifyNote}</span>}
+                      </div>
+                    )}
+                  </div>
+                  <StatusBadge status={b.status} />
                   {b.status === "success" && (
-                    <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px]">
-                      {b.remote ? <span className="text-muted">{t("Uzak depolamada")} ✓</span> : b.remoteError ? <span className="text-danger">{t("Uzağa yüklenemedi")}: {b.remoteError}</span> : null}
-                      {b.verifyStatus === "running" && <span className="text-muted">{t("Doğrulanıyor...")}</span>}
-                      {b.verifyStatus === "success" && <span className="text-muted">{t("Doğrulandı")} ✓ {b.verifyNote}{b.verifiedAt ? `, ${timeAgo(b.verifiedAt)}` : ""}</span>}
-                      {b.verifyStatus === "failed" && <span className="text-danger">{t("Doğrulama başarısız")}: {b.verifyNote}</span>}
+                    <div className="flex gap-1">
+                      {!d.secretsHidden && (
+                        <a href={`/api/databases/${d.id}/backups/${b.id}/download`} className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
+                          <Download className="size-4" /> {t("İndir")}
+                        </a>
+                      )}
+                      <Button size="sm" variant="ghost" disabled={b.verifyStatus === "running"} onClick={() => verify.mutate(b)}>{t("Doğrula")}</Button>
+                      {d.engine !== "redis" && <Button size="sm" variant="ghost" onClick={() => setRestore(b)}>{t("Geri yükle")}</Button>}
+                      <Button size="sm" variant="ghost" onClick={() => del.mutate(b)}>{t("Sil")}</Button>
                     </div>
                   )}
                 </div>
-                <StatusBadge status={b.status} />
-                {b.status === "success" && (
-                  <div className="flex gap-1">
-                    {!d.secretsHidden && (
-                      <a href={`/api/databases/${d.id}/backups/${b.id}/download`} className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
-                        <Download className="size-4" /> {t("İndir")}
-                      </a>
-                    )}
-                    <Button size="sm" variant="ghost" disabled={b.verifyStatus === "running"} onClick={() => verify.mutate(b)}>{t("Doğrula")}</Button>
-                    {d.engine !== "redis" && <Button size="sm" variant="ghost" onClick={() => setRestore(b)}>{t("Geri yükle")}</Button>}
-                    <Button size="sm" variant="ghost" onClick={() => del.mutate(b)}>{t("Sil")}</Button>
-                  </div>
-                )}
-              </div>
-            ))}
+              ))}
+            </div>
+            <Pagination {...pager} />
           </div>
         )}
       </Section>
