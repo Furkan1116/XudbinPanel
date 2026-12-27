@@ -18,7 +18,7 @@ const LEVEL_LABEL: Record<PreflightLevel, () => string> = {
   info: () => t("Bilgi"),
 };
 const LEVEL_CLASS: Record<PreflightLevel, string> = {
-  critical: "bg-accent/15 text-accent",
+  critical: "bg-danger/15 text-danger",
   warning: "bg-warn/15 text-warn",
   info: "bg-surface-2 text-faint",
 };
@@ -155,7 +155,7 @@ export function PreflightCard({ app }: { app: App }) {
       {report ? (
         <div className="mt-4">
           <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px]">
-            <span className={report.counts.critical ? "font-medium text-accent" : "font-medium"}>{report.status === "skipped" ? t("Kontrol atlandı") : countsText(report.counts)}</span>
+            <span className={report.counts.critical ? "font-medium text-danger" : "font-medium"}>{report.status === "skipped" ? t("Kontrol atlandı") : countsText(report.counts)}</span>
             <span className="text-[13px] text-faint" title={dateTime(report.at)}>
               {[timeAgo(report.at), sourceText(report), report.deploymentId ? t("deploy #{id}", { id: report.deploymentId }) : t("elle kontrol")].filter(Boolean).join(" · ")}
             </span>
@@ -213,7 +213,7 @@ export function DeploymentPreflight({ app, dep }: { app: App; dep: Deployment })
     );
   }
   return (
-    <div className="mb-3 panel border-l-[3px] border-l-accent px-5 py-4">
+    <div className="mb-3 panel border-danger/45 px-5 py-4">
       <div className="text-[15px] font-medium">{t("Yayın kontrolü yayını durdurdu")}</div>
       <p className="mt-1 text-[14px] leading-relaxed text-muted">
         {t("{n} kritik bulgu var; derleme başlamadı, eski sürüm yayında. Bulguları düzeltip yeniden yayınla ya da riskini bilerek geç.", { n: dep.preflight.counts.critical })}

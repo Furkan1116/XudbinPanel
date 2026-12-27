@@ -7,7 +7,8 @@
 
 /*
  * Renkler iki temada aynı isimle tanımlanır; bileşenler yalnızca bu isimleri kullanır.
- * Vurgu rengi (lal kırmızısı) aynı zamanda hata/kritik durum rengidir.
+ * Kırmızı iki iş görür ve başka yerde kullanılmaz: marka işareti (accent: logo, seçili menü ve sekme) ve
+ * hata/kritik durum (danger). Düğme, anahtar ve seçimler nötrdür (action), grafikler chart-1/chart-2.
  */
 :root {
   --bg: #f7f7f6;
@@ -17,13 +18,18 @@
   --line-strong: #d2cfcd;
   --fg: #1c1a1b;
   --muted: #5f5a5c;
-  --faint: #8e888b;
+  --faint: #736d70;
   --accent: #b4233a;
-  --accent-hover: #9b1c31;
-  --accent-soft: #f9e8ea;
-  --accent-fg: #ffffff;
+  --action: #1c1a1b;
+  --action-hover: #3b3739;
+  --action-fg: #ffffff;
+  --danger: #b4233a;
+  --danger-hover: #9b1c31;
+  --danger-soft: #f9e8ea;
+  --danger-fg: #ffffff;
   --ok: #2d7a4c;
   --warn: #a8650a;
+  --chart-1: #3b3739;
   --chart-2: #8e888b;
   color-scheme: light;
 }
@@ -35,14 +41,19 @@
   --line: #343236;
   --line-strong: #444146;
   --fg: #edebec;
-  --muted: #a9a4a7;
-  --faint: #7a757b;
+  --muted: #b3aeb1;
+  --faint: #958f96;
   --accent: #e5525d;
-  --accent-hover: #ec6b74;
-  --accent-soft: #3a2326;
-  --accent-fg: #1b1a1c;
+  --action: #edebec;
+  --action-hover: #cfcbcd;
+  --action-fg: #1b1a1c;
+  --danger: #ec6670;
+  --danger-hover: #f08088;
+  --danger-soft: #3a2326;
+  --danger-fg: #1b1a1c;
   --ok: #62c08a;
   --warn: #e2a640;
+  --chart-1: #d6d2d4;
   --chart-2: #7a757b;
   color-scheme: dark;
 }
@@ -60,9 +71,15 @@
   --color-muted: var(--muted);
   --color-faint: var(--faint);
   --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-fg: var(--accent-fg);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-fg: var(--action-fg);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-fg: var(--danger-fg);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
 }
@@ -72,8 +89,15 @@ body {
   font-size: 15px;
 }
 
+/* Hızlı arama kutusu: pencerenin kendisi odaktır, imleç yeter. */
+input[role="combobox"]:focus-visible { outline: none; }
+
+::selection {
+  background: color-mix(in oklab, var(--action) 18%, transparent);
+}
+
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--action);
   outline-offset: 2px;
 }
 
@@ -83,15 +107,15 @@ body {
 
 @utility input {
   @apply w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-[15px] text-fg outline-none
-    placeholder:text-faint transition-colors focus:border-accent;
-  &:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+    placeholder:text-faint transition-colors focus:border-action;
+  &:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 14%, transparent); }
 }
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-[15px] font-medium transition-colors
     disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-accent text-accent-fg hover:bg-accent-hover;
+  @apply btn bg-action text-action-fg hover:bg-action-hover;
 }
 @utility btn-ghost {
   @apply btn text-muted hover:bg-surface-2 hover:text-fg;

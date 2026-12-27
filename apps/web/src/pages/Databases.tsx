@@ -61,7 +61,7 @@ export function DatabasesPage() {
                 ) : !d.backupIntervalH ? (
                   <span className="text-warn">{t("Otomatik yedek kapalı")}</span>
                 ) : d.lastBackupStatus === "failed" ? (
-                  <span className="text-accent">{t("Son yedek başarısız")}</span>
+                  <span className="text-danger">{t("Son yedek başarısız")}</span>
                 ) : d.lastBackupAt ? (
                   <span className="text-muted">
                     {t("Yedek: {when}", { when: timeAgo(d.lastBackupAt) })}

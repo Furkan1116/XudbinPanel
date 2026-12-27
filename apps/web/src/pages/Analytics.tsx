@@ -121,7 +121,7 @@ function ReportView({ r }: { r: Report }) {
         <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line px-5 py-3 text-[13px] text-muted">
           <span>{t("{n} istek", { n: n.format(c.requests) })}</span>
           <span>{t("{n} istemci hatası (4xx)", { n: n.format(c.errors4xx) })}</span>
-          <span className={c.errors5xx ? "text-accent" : ""}>{t("{n} sunucu hatası (5xx)", { n: n.format(c.errors5xx) })}</span>
+          <span className={c.errors5xx ? "text-danger" : ""}>{t("{n} sunucu hatası (5xx)", { n: n.format(c.errors5xx) })}</span>
           <span>{t("{n} bot isteği (sayılmadı)", { n: n.format(c.bots) })}</span>
           <span className="ml-auto text-faint">{t("Saat dilimi: {tz}", { tz: r.timeZone })}</span>
         </div>
@@ -133,7 +133,7 @@ function ReportView({ r }: { r: Report }) {
         </Notice>
       )}
 
-      <div className="grid gap-9 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-9 lg:grid-cols-2">
         <Tabbed
           tabs={[
             { id: "pages", label: t("Sayfalar"), rows: r.pages, metric: "pageviews" },
@@ -169,7 +169,7 @@ function Kpi({ label, value, delta, big, invert, neutral }: { label: string; val
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd className={`mt-1 font-semibold tabular-nums ${big ? "text-2xl" : "text-xl"}`}>{value}</dd>
       {delta !== null && delta !== undefined && Number.isFinite(delta) && (
-        <div className={`mt-0.5 text-[12px] tabular-nums ${neutral ? "text-faint" : good ? "text-ok" : "text-accent"}`}>
+        <div className={`mt-0.5 text-[12px] tabular-nums ${neutral ? "text-faint" : good ? "text-ok" : "text-danger"}`}>
           {delta > 0 ? "▲" : delta < 0 ? "▼" : "•"} %{Math.abs(Math.round(delta * 100))} <span className="text-faint">{t("önceki döneme göre")}</span>
         </div>
       )}
@@ -206,12 +206,12 @@ function TrafficChart({ series, hourly }: { series: Report["series"]; hourly: bo
     <div>
       <div className="mb-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px]">
         <span className="inline-flex items-center gap-2">
-          <span className="inline-block h-[3px] w-3.5 rounded-full bg-accent" />
+          <span className="inline-block h-[3px] w-3.5 rounded-full bg-chart-1" />
           <span className="text-muted">{t("Ziyaretçi")}</span>
           {active && <span className="font-medium tabular-nums">{n.format(active.visitors)}</span>}
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="inline-block h-[3px] w-3.5 rounded-full bg-[var(--chart-2)]" />
+          <span className="inline-block h-[3px] w-3.5 rounded-full bg-chart-2" />
           <span className="text-muted">{t("Sayfa görüntüleme")}</span>
           {active && <span className="font-medium tabular-nums">{n.format(active.pageviews)}</span>}
         </span>
@@ -233,9 +233,9 @@ function TrafficChart({ series, hourly }: { series: Report["series"]; hourly: bo
           role="img"
           aria-label={t("Ziyaretçi ve sayfa görüntüleme grafiği")}
         >
-          <path d={area} fill="var(--accent)" opacity="0.08" />
+          <path d={area} fill="var(--chart-1)" opacity="0.07" />
           <path d={line("pageviews")} fill="none" stroke="var(--chart-2)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-          <path d={line("visitors")} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          <path d={line("visitors")} fill="none" stroke="var(--chart-1)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={0} y2={H} stroke="var(--line-strong)" vectorEffect="non-scaling-stroke" />}
         </svg>
       </div>
@@ -283,7 +283,7 @@ function Tabbed({ tabs, mono }: { tabs: Tab[]; mono?: boolean }) {
           <ul className="space-y-0.5 p-2">
             {tab.rows.map((r) => (
               <li key={r.value} className="relative flex items-center justify-between gap-3 overflow-hidden rounded px-2 py-1.5 text-[14px]">
-                <span className="absolute inset-y-0 left-0 rounded bg-accent/10" style={{ width: `${(r[tab.metric] / max) * 100}%` }} />
+                <span className="absolute inset-y-0 left-0 rounded bg-fg/8" style={{ width: `${(r[tab.metric] / max) * 100}%` }} />
                 <span className={`relative min-w-0 truncate ${mono ? "font-mono text-[13px]" : ""}`} title={r.value}>
                   {tab.prefix && <span className="mr-2">{tab.prefix(r.value)}</span>}
                   {tab.format ? tab.format(r.value) : r.value}

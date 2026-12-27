@@ -107,7 +107,9 @@ on("GET", "/overview/monitoring", () => {
     .filter((a) => a.kind === "web")
     .map((a) => {
       const monitored = a.uptimeEnabled && a.domains.length > 0;
-      if (!monitored) return { id: a.id, name: a.name, status: a.status, projectName: projectName(a.projectId), url: primaryDomain(a.domains)?.url ?? null, monitored, down: false, downSince: null, up24h: null, up7d: null, lastMs: null, avgMs: null, bars: Array(24).fill(null) };
+      const dep = D.deployments.find((d) => d.appId === a.id);
+      const common = { framework: a.framework, sourceType: a.sourceType, lastDeploy: dep ? { id: dep.id, status: dep.status, startedAt: dep.startedAt } : null };
+      if (!monitored) return { ...common, downReason: null, id: a.id, name: a.name, status: a.status, projectName: projectName(a.projectId), url: primaryDomain(a.domains)?.url ?? null, monitored, down: false, downSince: null, up24h: null, up7d: null, lastMs: null, avgMs: null, bars: Array(24).fill(null) };
       const u = D.uptimeOf(a.id);
       const end = Date.now();
       const bars = Array.from({ length: 24 }, (_, i) => {
@@ -118,6 +120,8 @@ on("GET", "/overview/monitoring", () => {
       const okRows = u.recent.filter((x) => x.ok);
       const inc = D.incidents.find((i) => i.appId === a.id && i.endedAt === null);
       return {
+        ...common,
+        downReason: inc?.reason ?? null,
         id: a.id,
         name: a.name,
         status: a.status,
@@ -202,6 +206,7 @@ on("GET", "/overview/schedules", () => ({
 }));
 
 // --- Projeler --------------------------------------------------------------
+on("GET", "/apps", () => ({ apps: D.apps.map((a) => ({ id: a.id, projectId: a.projectId, name: a.name, slug: a.slug, status: a.status, sourceType: a.sourceType, framework: a.framework, domains: a.domains.map((d) => d.url) })) }));
 on("GET", "/projects", () => ({ projects: D.projectSummaries() }));
 on("GET", "/projects/:id", ({ params }) => {
   const p = D.projects.find((x) => x.id === num(params.id));

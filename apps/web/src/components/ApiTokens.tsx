@@ -30,7 +30,7 @@ export function ApiTokens() {
         </div>
       )}
       <form
-        className="panel grid gap-4 p-5 sm:grid-cols-[1fr_9rem_auto] sm:items-end"
+        className="panel grid grid-cols-1 gap-4 p-5 sm:grid-cols-[1fr_9rem_auto] sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate();

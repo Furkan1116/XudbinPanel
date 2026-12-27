@@ -39,7 +39,7 @@ const SEV_ADVICE: Record<Severity, () => string> = {
   UNKNOWN: () => t("takip etmen yeterli"),
 };
 const SEV_CLASS: Record<Severity, string> = {
-  CRITICAL: "bg-accent/15 text-accent",
+  CRITICAL: "bg-danger/15 text-danger",
   HIGH: "bg-warn/15 text-warn",
   MEDIUM: "bg-surface-2 text-fg",
   LOW: "bg-surface-2 text-faint",
@@ -79,7 +79,7 @@ function StatusChip({ status }: { status: ScanV2["status"] }) {
   const map = {
     temiz: { cls: "bg-ok/15 text-ok", label: t("Temiz") },
     dikkat: { cls: "bg-warn/15 text-warn", label: t("Dikkat") },
-    acil: { cls: "bg-accent/15 text-accent", label: t("Acil") },
+    acil: { cls: "bg-danger/15 text-danger", label: t("Acil") },
   }[status];
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium ${map.cls}`}>{map.label}</span>;
 }
@@ -140,7 +140,7 @@ function Code({ value }: { value: string }) {
 }
 
 function ActionBlock({ tone, title, children }: { tone: "danger" | "warn" | "info"; title: string; children: ReactNode }) {
-  const border = { warn: "border-l-warn", danger: "border-l-accent", info: "border-l-line-strong" }[tone];
+  const border = { warn: "border-l-warn", danger: "border-l-danger", info: "border-l-line-strong" }[tone];
   return (
     <div className={`rounded-md border border-line border-l-[3px] px-4 py-3 ${border}`}>
       <div className="text-[14px] font-medium">{title}</div>
@@ -263,7 +263,7 @@ function PackageRow({ p, noFix }: { p: Pkg; noFix: boolean }) {
           {p.cves.map((c) => (
             <li key={c.id}>
               <div className="flex flex-wrap items-center gap-2">
-                <a href={c.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-accent hover:underline">
+                <a href={c.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-fg underline decoration-line-strong underline-offset-2 hover:decoration-current">
                   {c.id} <ExternalLink className="size-3" />
                 </a>
                 <SeverityBadge severity={c.severity} />
@@ -294,7 +294,7 @@ function Details({ s }: { s: ScanV2 }) {
   const visible = entries.filter((e) => (showLow || !isLow(e.p.maxSeverity)) && (showNoFix || !e.noFix));
   const toggle = (on: boolean, set: (v: boolean) => void, label: string) => (
     <label className="inline-flex cursor-pointer items-center gap-1.5">
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="accent-[var(--accent)]" />
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="accent-[var(--action)]" />
       {label}
     </label>
   );
@@ -357,7 +357,7 @@ export function ImageScan({ app }: { app: App }) {
         <p className="mt-2 text-[13px] text-muted">{t("İmaj bilinen açıklara (CVE) karşı taranıyor; ilk taramada açık veritabanı indirildiği için birkaç dakika sürebilir.")}</p>
       )}
       {status === "failed" && (
-        <p className="mt-2 text-[13px] text-accent">
+        <p className="mt-2 text-[13px] text-danger">
           {t("Tarama başarısız")}: {error}
         </p>
       )}

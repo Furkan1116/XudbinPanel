@@ -61,7 +61,7 @@ export function VolumeBackups({ app }: { app: App }) {
                   {b.status === "success" ? `, ${formatBytes(b.size)}` : ""}
                   {b.remote ? `, ${t("uzak depolamada")} ✓` : ""}
                 </div>
-                {(b.error || b.remoteError) && <div className="text-[12px] text-accent">{b.error ?? b.remoteError}</div>}
+                {(b.error || b.remoteError) && <div className="text-[12px] text-danger">{b.error ?? b.remoteError}</div>}
               </div>
               <StatusBadge status={b.status} />
               {b.status === "success" && (

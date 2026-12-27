@@ -23,7 +23,7 @@ Kaynak kod: [github.com/Furkan1116/XudbinPanel](https://github.com/Furkan1116/Xu
 - Erişilebilirlik izleme, çerezsiz trafik analitiği ve e-posta/Discord/Telegram/Slack bildirimleri
 - Ekip üyelerini projelere rol vererek eklemek, SSO ile giriş, API anahtarları ve `xb` komut satırı aracı
 
-Arayüz Türkçe ve İngilizce, açık ve koyu temalıdır.
+Arayüz Türkçe ve İngilizce, açık ve koyu temalıdır. **Ara** düğmesi ya da `⌘K` / `Ctrl+K` ile uygulama, veritabanı ve sayfalara adını yazarak gidersin; bir uygulamanın loglarını açmak ve yeniden deploy etmek de buradan yapılır.
 
 ## Gereksinimler
 

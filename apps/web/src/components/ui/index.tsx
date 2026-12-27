@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { ArrowLeft, Check, Copy, Loader2, X } from "lucide-react";
+import { ArrowLeft, Check, CircleAlert, Copy, Info, Loader2, TriangleAlert, X } from "lucide-react";
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "./toast";
@@ -10,7 +10,7 @@ export { toast } from "./toast";
 // ---------------------------------------------------------------------------
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "destructive";
   size?: "md" | "sm";
   loading?: boolean;
 };
@@ -19,10 +19,12 @@ export function Button({ variant = "secondary", size = "md", loading, children, 
   const base = "inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
   const sizes = { md: "h-9 px-3.5 text-[14px]", sm: "h-8 px-2.5 text-[13px]" };
   const variants = {
-    primary: "bg-accent text-accent-fg hover:bg-accent-hover",
+    primary: "bg-action text-action-fg hover:bg-action-hover",
     secondary: "border border-line-strong bg-surface text-fg hover:bg-surface-2",
     ghost: "text-muted hover:bg-surface-2 hover:text-fg",
-    danger: "border border-line-strong bg-surface text-accent hover:border-accent hover:bg-accent-soft",
+    danger: "border border-line-strong bg-surface text-danger hover:border-danger hover:bg-danger-soft",
+    // Onay penceresinin geri alınamaz işlem düğmesi; sayfada tek başına kullanılmaz.
+    destructive: "bg-danger text-danger-fg hover:bg-danger-hover",
   };
   return (
     <button className={`${base} ${sizes[size]} ${variants[variant]} ${className}`} disabled={disabled || loading} {...rest}>
@@ -37,7 +39,7 @@ export function Field({ label, hint, error, children, className = "" }: { label:
     <label className={`block ${className}`}>
       <span className="mb-1.5 block text-[14px] font-medium">{label}</span>
       {children}
-      {error ? <span className="mt-1.5 block text-[13px] text-accent">{error}</span> : hint && <span className="mt-1.5 block text-[13px] leading-snug text-faint">{hint}</span>}
+      {error ? <span className="mt-1.5 block text-[13px] text-danger">{error}</span> : hint && <span className="mt-1.5 block text-[13px] leading-snug text-faint">{hint}</span>}
     </label>
   );
 }
@@ -51,9 +53,9 @@ export function Toggle({ checked, onChange, label, description, disabled }: { ch
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-line-strong"}`}
+        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-action" : "bg-line-strong"}`}
       >
-        <span className={`absolute top-0.5 left-0 size-4 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-[18px]" : "translate-x-0.5"}`} />
+        <span className={`absolute top-0.5 left-0 size-4 rounded-full shadow transition-[transform,background-color] ${checked ? "bg-action-fg" : "bg-white"} ${checked ? "translate-x-[18px]" : "translate-x-0.5"}`} />
       </button>
       <span>
         <span className="block text-[14px] font-medium">{label}</span>
@@ -107,6 +109,8 @@ export function ConfirmDialog(props: {
   confirmLabel: string;
   typeToConfirm?: string;
   loading?: boolean;
+  /** Geri alınabilen bir işlemse false: düğme kırmızı olmaz. */
+  destructive?: boolean;
   onConfirm: () => void;
   children?: ReactNode;
 }) {
@@ -125,7 +129,7 @@ export function ConfirmDialog(props: {
         <Button variant="ghost" onClick={props.onClose}>
           {t("Vazgeç")}
         </Button>
-        <Button variant="primary" disabled={!ok} loading={props.loading} onClick={props.onConfirm}>
+        <Button variant={props.destructive === false ? "primary" : "destructive"} disabled={!ok} loading={props.loading} onClick={props.onConfirm}>
           {props.confirmLabel}
         </Button>
       </div>
@@ -155,7 +159,7 @@ const STATUS: Record<string, { label: string; tone: "ok" | "warn" | "bad" | "mut
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const s = STATUS[status] ?? { label: status, tone: "muted" as const };
-  const color = { ok: "text-ok", warn: "text-warn", bad: "text-accent", muted: "text-faint", busy: "text-warn" }[s.tone];
+  const color = { ok: "text-ok", warn: "text-warn", bad: "text-danger", muted: "text-faint", busy: "text-warn" }[s.tone];
   return (
     <span className={`inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap ${color}`}>
       {s.tone === "busy" ? <Loader2 className="size-3 animate-spin" /> : <span className="size-1.5 rounded-full bg-current" />}
@@ -208,12 +212,21 @@ export function Empty({ children, action }: { children: ReactNode; action?: Reac
   );
 }
 
-export function Notice({ tone, title, children }: { tone: "warn" | "danger" | "info"; title: string; children?: ReactNode }) {
-  const border = { warn: "border-l-warn", danger: "border-l-accent", info: "border-l-line-strong" }[tone];
+const NOTICE = {
+  warn: { icon: TriangleAlert, box: "border-warn/45", color: "text-warn" },
+  danger: { icon: CircleAlert, box: "border-danger/45", color: "text-danger" },
+  info: { icon: Info, box: "border-line", color: "text-muted" },
+};
+
+export function Notice({ tone, title, children, className = "" }: { tone: keyof typeof NOTICE; title: string; children?: ReactNode; className?: string }) {
+  const n = NOTICE[tone];
   return (
-    <div className={`panel border-l-[3px] px-5 py-4 ${border}`}>
-      <div className="text-[15px] font-medium">{title}</div>
-      {children && <div className="mt-1 text-[14px] leading-relaxed text-muted">{children}</div>}
+    <div className={`panel flex gap-3 px-4 py-3.5 sm:px-5 ${n.box} ${className}`}>
+      <n.icon className={`mt-0.5 size-[18px] shrink-0 ${n.color}`} strokeWidth={1.9} aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="text-[15px] font-medium">{title}</div>
+        {children && <div className="mt-1 text-[14px] leading-relaxed text-muted">{children}</div>}
+      </div>
     </div>
   );
 }

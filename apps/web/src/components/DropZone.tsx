@@ -112,21 +112,21 @@ export function DropZone({ onReady, busy, hint }: { onReady: (p: Packed) => void
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
         className={`flex flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed px-4 py-8 text-center transition-colors ${
-          over ? "border-accent bg-accent-soft/40" : "border-line-strong"
+          over ? "border-action bg-surface-2" : "border-line-strong"
         }`}
       >
-        {loading ? <Loader2 className="size-7 animate-spin text-accent" /> : <FolderUp className="size-7 text-faint" strokeWidth={1.6} />}
+        {loading ? <Loader2 className="size-7 animate-spin text-muted" /> : <FolderUp className="size-7 text-faint" strokeWidth={1.6} />}
         <div className="text-[15px] font-medium">{loading ? (working ? t("Hazırlanıyor...") : t("Yükleniyor...")) : t("Proje klasörünü veya .zip dosyasını buraya bırak")}</div>
         <div className="text-[13px] text-muted">
           {hint ?? t("node_modules, .git, venv ve .env dosyaları otomatik atlanır.")} En fazla 300 MB.
         </div>
         {!loading && (
           <div className="mt-1 flex gap-2">
-            <button type="button" className="text-[13px] text-accent hover:underline" onClick={() => dirInput.current?.click()}>
+            <button type="button" className="text-[13px] text-fg underline decoration-line-strong underline-offset-2 hover:decoration-current" onClick={() => dirInput.current?.click()}>
               {t("Klasör seç")}
             </button>
             <span className="text-faint">{t("ya da")}</span>
-            <button type="button" className="text-[13px] text-accent hover:underline" onClick={() => zipInput.current?.click()}>
+            <button type="button" className="text-[13px] text-fg underline decoration-line-strong underline-offset-2 hover:decoration-current" onClick={() => zipInput.current?.click()}>
               {t("Zip seç")}
             </button>
           </div>
@@ -137,7 +137,7 @@ export function DropZone({ onReady, busy, hint }: { onReady: (p: Packed) => void
           if (f) handle(async () => ({ blob: f, name: f.name, files: 0, skippedEnv: false }));
         }} />
       </div>
-      {error && <p className="mt-2 text-[13px] text-accent">{error}</p>}
+      {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
     </div>
   );
 }

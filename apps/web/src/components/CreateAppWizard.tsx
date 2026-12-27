@@ -146,7 +146,7 @@ export function CreateAppWizard({ open, onClose, projectId }: { open: boolean; o
           const done = stepsShown.indexOf(step) > i;
           return (
             <li key={s} className={`flex items-center gap-1.5 ${s === step ? "font-medium text-fg" : done ? "text-ok" : "text-faint"}`}>
-              <span className={`grid size-5 place-items-center rounded-full text-[11px] ${s === step ? "bg-accent text-accent-fg" : done ? "bg-ok/15" : "bg-surface-2"}`}>
+              <span className={`grid size-5 place-items-center rounded-full text-[11px] ${s === step ? "bg-action text-action-fg" : done ? "bg-ok/15" : "bg-surface-2"}`}>
                 {done ? <Check className="size-3" /> : i + 1}
               </span>
               {titles[s]}
@@ -159,7 +159,7 @@ export function CreateAppWizard({ open, onClose, projectId }: { open: boolean; o
       <form onSubmit={next} className="space-y-4">
         {step === "source" && (
           <>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={t("Ad")}>
                 <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={source === "upload" ? t("Boşsa klasör adı kullanılır") : "blog"} required={source !== "upload"} />
               </Field>
@@ -173,9 +173,9 @@ export function CreateAppWizard({ open, onClose, projectId }: { open: boolean; o
             </div>
             <fieldset>
               <legend className="mb-1.5 text-[14px] font-medium">{t("Kaynak")}</legend>
-              <div className="grid gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
                 {SOURCES.map((s) => (
-                  <label key={s.id} className={`cursor-pointer rounded-md border px-3 py-2.5 transition-colors ${source === s.id ? "border-accent bg-accent-soft/40" : "border-line-strong hover:bg-surface-2"}`}>
+                  <label key={s.id} className={`cursor-pointer rounded-md border px-3 py-2.5 transition-colors ${source === s.id ? "border-action bg-surface-2" : "border-line-strong hover:bg-surface-2"}`}>
                     <input type="radio" name="source" className="sr-only" checked={source === s.id} onChange={() => setSource(s.id)} />
                     <div className="text-[14px] font-medium">{s.label}</div>
                     <div className="text-[12px] text-muted">{s.text}</div>
@@ -209,7 +209,7 @@ export function CreateAppWizard({ open, onClose, projectId }: { open: boolean; o
                     </select>
                   </Field>
                 ) : null}
-                <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_9rem]">
                   <Field label={t("Repo adresi")} hint={source === "compose" ? t("Boş bırakırsan compose dosyasını sonraki adımda yapıştırırsın.") : t("https:// ile başlamalı.")}>
                     <input className="input" required={source === "git"} value={git.url} onChange={(e) => setGit({ ...git, url: e.target.value.trim() })} placeholder={t("https://github.com/kullanici/repo")} />
                   </Field>
@@ -217,7 +217,7 @@ export function CreateAppWizard({ open, onClose, projectId }: { open: boolean; o
                     <input className="input" value={git.branch} onChange={(e) => setGit({ ...git, branch: e.target.value.trim() })} />
                   </Field>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_12rem]">
                   <Field label={t("Erişim token'ı")} hint={t("Yalnız özel (private) repolar için, şifrelenerek saklanır. GitHub App erişimi yalnız yöneticiye ya da projede zaten bağlı repoya verilir; yeni bir özel repo için kendi token'ını gir.")}>
                     <input className="input" type="password" autoComplete="off" value={git.token} onChange={(e) => setGit({ ...git, token: e.target.value.trim() })} />
                   </Field>

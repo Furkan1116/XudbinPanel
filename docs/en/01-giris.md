@@ -23,7 +23,7 @@ Source code: [github.com/Furkan1116/XudbinPanel](https://github.com/Furkan1116/X
 - Uptime monitoring, cookie-free traffic analytics, and notifications via email, Discord, Telegram and Slack
 - Add teammates to projects with roles, sign in with SSO, and use API keys and the `xb` command-line tool
 
-The interface is available in Turkish and English, with light and dark themes.
+The interface is available in Turkish and English, with light and dark themes. Use the **Search** button or `⌘K` / `Ctrl+K` to jump to an app, database or page by name; you can also open an app's logs or redeploy it from there.
 
 ## Requirements
 

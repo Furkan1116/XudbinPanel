@@ -48,7 +48,7 @@ function Offsite({ data }: { data: BackupData }) {
         <Toggle checked={on} onChange={setOn} label={t("Yedekleri uzak depolamaya da yükle")} />
         {on && (
           <>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={t("Adres (endpoint)")} hint={t("Ör. https://<hesap>.r2.cloudflarestorage.com veya https://s3.eu-central-1.amazonaws.com")}>
                 <input className="input font-mono text-[13px]" value={s3.endpoint} onChange={set("endpoint")} placeholder="https://" />
               </Field>
@@ -133,7 +133,7 @@ function PanelBackup({ data }: { data: BackupData }) {
                   {b.status === "success" ? `, ${formatBytes(b.size)}` : ""}
                   {b.remote ? `, ${t("uzak depolamada")} ✓` : ""}
                 </div>
-                {(b.error || b.remoteError) && <div className="text-[13px] text-accent">{b.error ?? b.remoteError}</div>}
+                {(b.error || b.remoteError) && <div className="text-[13px] text-danger">{b.error ?? b.remoteError}</div>}
               </div>
               <StatusBadge status={b.status} />
               {b.status === "success" && (

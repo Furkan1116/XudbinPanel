@@ -210,7 +210,7 @@ function UpdateCard({ version }: { version: string }) {
           )}
         </div>
         {failed && (
-          <div className="mt-1 text-[13px] text-accent">
+          <div className="mt-1 text-[13px] text-danger">
             {failed.state === "verify-failed"
               ? t("{v} kurulmadı: imajın imzası doğrulanamadı. Mevcut sürüm çalışmaya devam ediyor.", { v: failed.tag })
               : t("{v} kurulmadı: imaj indirilemedi. Mevcut sürüm çalışmaya devam ediyor.", { v: failed.tag })}
@@ -263,7 +263,7 @@ function Profile({ user }: { user: AccountData["user"] }) {
           e.preventDefault();
           save.mutate();
         }}
-        className="panel grid gap-4 p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+        className="panel grid grid-cols-1 gap-4 p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
       >
         <Field label={t("Ad")}>
           <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -296,7 +296,7 @@ function Password() {
           e.preventDefault();
           save.mutate();
         }}
-        className="panel grid gap-4 p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+        className="panel grid grid-cols-1 gap-4 p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
       >
         <Field label={t("Mevcut şifre")}>
           <input className="input" type="password" autoComplete="current-password" required value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} />
@@ -347,7 +347,7 @@ function TwoFactor({ enabled }: { enabled: boolean }) {
             <Button variant="danger" onClick={() => setDisabling(true)}>{t("Kapat")}</Button>
           </div>
         ) : setup ? (
-          <div className="grid gap-5 sm:grid-cols-[auto_1fr]">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-[auto_1fr]">
             <img src={setup.qr} alt={t("Kimlik doğrulama uygulamasıyla okut")} className="size-44 rounded-md bg-white p-1" />
             <div className="space-y-3">
               <p className="text-[14px] text-muted">{t("Google Authenticator, 1Password, Bitwarden gibi bir uygulamayla kodu okut, ardından uygulamanın gösterdiği 6 haneli kodu gir.")}</p>
@@ -477,7 +477,7 @@ function AddChannel({ open, onClose, events }: { open: boolean; onClose: () => v
         }}
         className="space-y-4"
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t("Tür")}>
             <select className="input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Channel["kind"] })}>
               {Object.entries(KINDS).map(([k, v]) => (
@@ -491,7 +491,7 @@ function AddChannel({ open, onClose, events }: { open: boolean; onClose: () => v
         </div>
         {form.kind === "email" ? (
           <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem]">
               <Field label={t("SMTP sunucusu")} hint={t("Ör. smtp.gmail.com, smtp.office365.com, smtp.yandex.com")}>
                 <input className="input font-mono text-[13px]" required value={form.smtpHost} onChange={set("smtpHost")} />
               </Field>
@@ -499,7 +499,7 @@ function AddChannel({ open, onClose, events }: { open: boolean; onClose: () => v
                 <input className="input" inputMode="numeric" value={form.smtpPort} onChange={set("smtpPort")} />
               </Field>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={t("Kullanıcı adı")}>
                 <input className="input" autoComplete="off" value={form.smtpUser} onChange={set("smtpUser")} />
               </Field>
@@ -515,7 +515,7 @@ function AddChannel({ open, onClose, events }: { open: boolean; onClose: () => v
             </div>
           </div>
         ) : form.kind === "telegram" ? (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label={t("Bot token")} hint={t("@BotFather'dan alınır.")}>
               <input className="input font-mono text-[13px]" required value={form.botToken} onChange={(e) => setForm({ ...form, botToken: e.target.value.trim() })} />
             </Field>
@@ -530,12 +530,12 @@ function AddChannel({ open, onClose, events }: { open: boolean; onClose: () => v
         )}
         <fieldset>
           <legend className="mb-2 text-[14px] font-medium">{t("Hangi olaylarda")}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {Object.entries(events).map(([k, v]) => (
               <label key={k} className="flex items-center gap-2 text-[14px]">
                 <input
                   type="checkbox"
-                  className="size-4 accent-[var(--accent)]"
+                  className="size-4 accent-[var(--action)]"
                   checked={form.events.includes(k)}
                   onChange={(e) => setForm({ ...form, events: e.target.checked ? [...form.events, k] : form.events.filter((x) => x !== k) })}
                 />
@@ -668,7 +668,7 @@ function AddUser({ open, onClose, onCreated }: { open: boolean; onClose: () => v
         }}
         className="space-y-4"
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t("Ad")}>
             <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>

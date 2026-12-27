@@ -40,7 +40,7 @@ export function TemplatesPage() {
         </div>
       </div>
       {list.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((tpl) => (
             <button key={tpl.id} type="button" onClick={() => setPicked(tpl)} className="panel flex items-start gap-3 p-4 text-left transition-colors hover:border-line-strong">
               <TemplateLogo icon={tpl.icon} name={tpl.name} />

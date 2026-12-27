@@ -56,7 +56,7 @@ export function AuditLog() {
                     {r.path && <div className="font-mono text-[12px] text-faint">{r.method} {r.path}</div>}
                   </td>
                   <td className="hidden px-4 py-2 font-mono text-[12px] text-muted md:table-cell">{r.ip}</td>
-                  <td className={`px-4 py-2 text-right tabular-nums ${r.status && r.status >= 400 ? "text-accent" : "text-muted"}`}>{r.status ?? ""}</td>
+                  <td className={`px-4 py-2 text-right tabular-nums ${r.status && r.status >= 400 ? "text-danger" : "text-muted"}`}>{r.status ?? ""}</td>
                 </tr>
               ))}
             </tbody>

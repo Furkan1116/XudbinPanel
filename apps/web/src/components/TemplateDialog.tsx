@@ -66,7 +66,7 @@ export function TemplateDialog({ open, onClose, projectId: fixedProject, initial
           {[...groups].map(([cat, list]) => (
             <div key={cat}>
               <h3 className="mb-2 text-[13px] font-medium text-muted">{t(cat)}</h3>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {list.map((tpl) => (
                   <button key={tpl.id} type="button" onClick={() => setPicked(tpl)} className="panel flex items-start gap-3 p-3 text-left transition-colors hover:border-line-strong">
                     <TemplateLogo icon={tpl.icon} name={tpl.name} />
@@ -105,7 +105,7 @@ export function TemplateDialog({ open, onClose, projectId: fixedProject, initial
               )}
             </Field>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label={t("Ad")}>
               <input className="input" placeholder={picked.name} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>

@@ -39,7 +39,7 @@ export function LogSearch({ appId }: { appId: number }) {
         </select>
         <Button type="submit" loading={loading} disabled={q.trim().length < 2}>{t("Ara")}</Button>
       </form>
-      {error && <p className="text-[13px] text-accent">{error}</p>}
+      {error && <p className="text-[13px] text-danger">{error}</p>}
       {result && (
         <div className="overflow-hidden rounded-[10px] border border-line bg-[#141315] text-[#d9d6d8]">
           <div className="border-b border-white/10 px-4 py-2 text-[12px] text-[#8f8a8e]">

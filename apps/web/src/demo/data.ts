@@ -139,7 +139,7 @@ export const docker = (serverId: number) =>
 // ---------------------------------------------------------------------------
 // Projeler ve uygulamalar
 
-export const projects: Omit<Project, "apps" | "databases" | "running">[] = [
+export const projects: Omit<Project, "apps" | "databases" | "running" | "appList">[] = [
   { id: 1, name: "Şirket sitesi", description: "Kurumsal web sitesi, API ve blog", createdAt: NOW - 140 * DAY },
   { id: 2, name: "Müşteri projeleri", description: "Müşteriler için geliştirilen uygulamalar", createdAt: NOW - 90 * DAY },
   { id: 3, name: "Deneme", description: "Yeni fikirler ve denemeler", createdAt: NOW - 21 * DAY },
@@ -933,7 +933,7 @@ backupsOf[2]![2] = { ...backupsOf[2]![2]!, remote: 0, remoteError: "S3: RequestT
 export function projectSummaries(): Project[] {
   return projects.map((p) => {
     const pa = apps.filter((a) => a.projectId === p.id);
-    return { ...p, apps: pa.length, databases: databases.filter((d) => d.projectId === p.id).length, running: pa.filter((a) => a.status === "running").length };
+    return { ...p, apps: pa.length, databases: databases.filter((d) => d.projectId === p.id).length, running: pa.filter((a) => a.status === "running").length, appList: pa.map((a) => ({ id: a.id, name: a.name, status: a.status, framework: a.framework, sourceType: a.sourceType, down: incidents.some((i) => i.appId === a.id && i.endedAt === null) })) };
   });
 }
 

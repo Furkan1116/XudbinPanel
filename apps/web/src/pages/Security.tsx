@@ -87,7 +87,7 @@ export function SecurityPage() {
               </Notice>
             </div>
           ) : (
-            <div className="mt-9 grid gap-9 lg:grid-cols-2">
+            <div className="mt-9 grid grid-cols-1 gap-9 lg:grid-cols-2">
               <TopIps rows={s.topIps} />
               <div className="space-y-9">
                 <RankList title={t("En çok hedeflenen adresler")} rows={s.topPaths.map((p) => ({ key: p.path, n: p.n }))} mono />
@@ -109,7 +109,7 @@ function Stat({ label, value, big }: { label: string; value: number; big?: boole
   return (
     <div className="border-line px-5 py-4 [&:not(:last-child)]:border-r max-sm:[&:nth-child(2)]:border-r-0 max-sm:[&:nth-child(-n+2)]:border-b">
       <dt className="text-[13px] text-muted">{label}</dt>
-      <dd className={`mt-1 leading-none font-medium tracking-[-0.02em] tabular-nums ${big ? "text-[32px] text-accent" : "text-[28px]"}`}>{value.toLocaleString(locale())}</dd>
+      <dd className={`mt-1 leading-none font-medium tracking-[-0.02em] tabular-nums ${big ? "text-[32px]" : "text-[28px]"}`}>{value.toLocaleString(locale())}</dd>
     </div>
   );
 }
@@ -136,7 +136,7 @@ function Timeline({ data, hours, bucketMs }: { data: { t: number; n: number }[];
         {bars.map((b, i) => (
           <div key={b.t} className="flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)}>
             <div
-              className={`w-full rounded-t-[2px] ${b.n ? (hover === i ? "bg-accent-hover" : "bg-accent") : "bg-line"}`}
+              className={`w-full rounded-t-[2px] ${b.n ? (hover === i ? "bg-chart-1" : "bg-chart-2") : "bg-line"}`}
               style={{ height: b.n ? `${Math.max(4, (b.n / max) * 100)}%` : "2px" }}
             />
           </div>
@@ -158,7 +158,7 @@ function TopIps({ rows }: { rows: Summary["topIps"] }) {
               <div className="text-[12px] text-faint">son {timeAgo(r.last)}</div>
             </div>
             <span className="text-[14px] font-medium tabular-nums">{r.n}</span>
-            {r.blocked ? <span className="w-20 text-right text-[13px] text-accent">{t("Banlı")}</span> : <Button size="sm" variant="ghost" className="w-20" onClick={() => setBlockIp(r.ip)}>{t("Banla")}</Button>}
+            {r.blocked ? <span className="w-20 text-right text-[13px] text-muted">{t("Banlı")}</span> : <Button size="sm" variant="ghost" className="w-20" onClick={() => setBlockIp(r.ip)}>{t("Banla")}</Button>}
           </div>
         ))}
       </div>

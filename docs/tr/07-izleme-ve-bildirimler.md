@@ -6,6 +6,7 @@ Sitelerinin ayakta olup olmadığını dakikada bir denetler, sorun olduğunda e
 
 Alan adı olan ve çalışan her web uygulaması dakikada bir, gerçek alan adıyla dışarıdan denenir. Art arda iki denemede yanıt alınamazsa "site çöktü", düzelince kesinti süresiyle birlikte "yeniden çalışıyor" bildirimi gider.
 
+- **Genel bakış** her sitenin durumunu, son 24 saatini ve son deploy'unu gösterir; sorunlu siteler en üsttedir.
 - **İzleme** sayfası tüm siteleri, son 24 saati saat saat, son 7 günün erişilebilirlik oranını, ortalama yanıt süresini, kesintileri ve sunucu kaynaklarını gösterir.
 - Uygulamanın **Genel** sekmesindeki **Erişilebilirlik** kartında son 24 saat / 30 gün oranı ve kesinti geçmişi bulunur.
 - İzlemeyi bir uygulama için kapatmak: uygulamanın **Ayarlar** sekmesinde **Erişilebilirlik izleme**.

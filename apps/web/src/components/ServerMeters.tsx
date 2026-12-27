@@ -17,8 +17,8 @@ export function ServerMeters({ stats }: { stats: ServerStats }) {
 
 function Meter({ label, pct, detail }: { label: string; pct: number | null; detail: string }) {
   const p = pct ?? 0;
-  const color = p >= 90 ? "bg-accent" : p >= 75 ? "bg-warn" : "bg-fg/60";
-  const text = p >= 90 ? "text-accent" : p >= 75 ? "text-warn" : "";
+  const color = p >= 90 ? "bg-danger" : p >= 75 ? "bg-warn" : "bg-fg/60";
+  const text = p >= 90 ? "text-danger" : p >= 75 ? "text-warn" : "";
   return (
     <div className="min-w-0">
       <dt className="flex items-baseline justify-between gap-2 text-[13px] text-muted">

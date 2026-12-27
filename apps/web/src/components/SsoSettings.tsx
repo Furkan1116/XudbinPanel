@@ -27,7 +27,7 @@ export function SsoSettings() {
         <Field label={t("Yönlendirme adresi (sağlayıcıya gir)")}>
           <CopyField value={data.redirectUri} />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t("Sağlayıcı adresi (issuer)")} hint={t("Ör. https://accounts.google.com")}>
             <input className="input font-mono text-[13px]" required value={f.issuer} onChange={set("issuer")} />
           </Field>

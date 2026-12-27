@@ -42,7 +42,7 @@ export function SecurityScore() {
   if (!score.data) return <PageLoading />;
   const { checks } = score.data;
   const failed = checks.filter((c) => !c.ok);
-  const tone = score.data.score >= 75 ? "text-ok" : score.data.score >= 50 ? "text-warn" : "text-accent";
+  const tone = score.data.score >= 75 ? "text-ok" : score.data.score >= 50 ? "text-warn" : "text-danger";
 
   return (
     <div className="space-y-9">
@@ -94,7 +94,7 @@ const sortChecks = (rows: Check[]) => [...rows].sort((a, b) => Number(a.ok) - Nu
 function CheckRow({ c, admin, fix, showTarget }: { c: Check; admin: boolean; fix: Fix; showTarget?: boolean }) {
   return (
     <div className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3">
-      {c.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-ok" /> : <ShieldAlert className={`mt-0.5 size-4 shrink-0 ${c.severity === "high" ? "text-accent" : "text-warn"}`} />}
+      {c.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-ok" /> : <ShieldAlert className={`mt-0.5 size-4 shrink-0 ${c.severity === "high" ? "text-danger" : "text-warn"}`} />}
       <div className="min-w-0 flex-1">
         <div className="text-[14px]">
           {t(c.title)}
@@ -263,7 +263,7 @@ function AppRow({ app, open, onToggle, admin, fix }: { app: AppGroup; open: bool
       >
         <ChevronRight className={`size-4 shrink-0 text-faint transition-transform ${open ? "rotate-90" : ""}`} />
         {issues ? (
-          <ShieldAlert className={`size-4 shrink-0 ${app.counts.high ? "text-accent" : "text-warn"}`} />
+          <ShieldAlert className={`size-4 shrink-0 ${app.counts.high ? "text-danger" : "text-warn"}`} />
         ) : (
           <CheckCircle2 className="size-4 shrink-0 text-ok" />
         )}
@@ -292,7 +292,7 @@ function AppRow({ app, open, onToggle, admin, fix }: { app: AppGroup; open: bool
                     key={sev}
                     title={t(SEVERITY[sev])}
                     className={`inline-flex h-5 items-center rounded-full px-2 text-[12px] tabular-nums ${
-                      sev === "high" ? "bg-accent/15 text-accent" : sev === "medium" ? "bg-warn/15 text-warn" : "bg-surface-2 text-muted"
+                      sev === "high" ? "bg-danger/15 text-danger" : sev === "medium" ? "bg-warn/15 text-warn" : "bg-surface-2 text-muted"
                     }`}
                   >
                     {SEVERITY_COUNT[sev](app.counts[sev])}

@@ -20,7 +20,7 @@ export function ServersPage() {
       />
       <div className="panel divide-y divide-line">
         {data.servers.map((s) => (
-          <Link key={s.id} to={`/servers/${s.id}`} className="grid gap-4 px-5 py-4 hover:bg-surface-2/50 md:grid-cols-[minmax(0,14rem)_1fr_auto] md:items-center">
+          <Link key={s.id} to={`/servers/${s.id}`} className="grid grid-cols-1 gap-4 px-5 py-4 hover:bg-surface-2/50 md:grid-cols-[minmax(0,14rem)_1fr_auto] md:items-center">
             <div className="min-w-0">
               <div className="truncate font-medium">{s.name}</div>
               <div className="truncate text-[13px] text-faint">{s.kind === "local" ? t("Panelin çalıştığı sunucu") : `${s.username}@${s.host}:${s.port}`}</div>

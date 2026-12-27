@@ -56,15 +56,15 @@ export function FrameworkPicker({ value, onChange, detected }: { value: string; 
         onClick={() => onChange(f.id)}
         aria-pressed={selected}
         className={`relative flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left transition-colors ${
-          selected ? "border-accent bg-accent-soft/40" : "border-line-strong hover:bg-surface-2"
+          selected ? "border-action bg-surface-2" : "border-line-strong hover:bg-surface-2"
         }`}
       >
-        {f.id === "auto" ? <Sparkles className="size-5 shrink-0 text-accent" /> : <FrameworkLogo id={f.id} className="size-5 shrink-0" />}
+        {f.id === "auto" ? <Sparkles className="size-5 shrink-0 text-muted" /> : <FrameworkLogo id={f.id} className="size-5 shrink-0" />}
         <span className="min-w-0">
           <span className="block truncate text-[14px] font-medium">{f.name}</span>
           {match && <span className="block truncate text-[12px] text-ok">{match === top ? t("Önerilen") : t("Uygun")}</span>}
         </span>
-        {selected && <Check className="absolute top-2 right-2 size-3.5 text-accent" />}
+        {selected && <Check className="absolute top-2 right-2 size-3.5 text-fg" />}
       </button>
     );
   };
@@ -76,11 +76,11 @@ export function FrameworkPicker({ value, onChange, detected }: { value: string; 
           {t("Repoda {name} bulundu: {reason}.", { name: data.frameworks.find((f) => f.id === top.id)?.name ?? "", reason: t(top.reason) })}
         </p>
       )}
-      <div className="grid gap-2 sm:grid-cols-3">{card(AUTO_ENTRY)}</div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{card(AUTO_ENTRY)}</div>
       {[...groups.entries()].map(([cat, list]) => (
         <div key={cat}>
           <div className="mb-1.5 text-[13px] text-muted">{cat}</div>
-          <div className="grid gap-2 sm:grid-cols-3">{list.map(card)}</div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{list.map(card)}</div>
         </div>
       ))}
     </div>
@@ -96,7 +96,7 @@ export function FrameworkFields({ fw, values, onChange }: { fw: FrameworkInfo; v
   if (!fw.fields.length) return null;
   const set = (k: string, v: string | boolean) => onChange({ ...values, [k]: v });
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {fw.fields.map((f) =>
         f.type === "toggle" ? (
           <div key={f.key} className="sm:col-span-2">
@@ -200,7 +200,7 @@ export function EnvSuggestions({
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[13px] font-medium">{t("Bu framework için önerilenler")}</span>
             {required.length > 0 && (
-              <button type="button" className="text-[13px] text-accent hover:underline" onClick={() => onChange(appendEnv(env, required.map((h) => `${h.key}=${hintValue(h, ctx)}`)))}>
+              <button type="button" className="text-[13px] text-fg underline decoration-line-strong underline-offset-2 hover:decoration-current" onClick={() => onChange(appendEnv(env, required.map((h) => `${h.key}=${hintValue(h, ctx)}`)))}>
                 {t("Gerekenlerin hepsini ekle")}
               </button>
             )}
@@ -208,12 +208,12 @@ export function EnvSuggestions({
           <ul className="space-y-1.5">
             {missingHints.map((h) => (
               <li key={h.key} className="flex items-start gap-2">
-                <button type="button" onClick={() => onChange(appendEnv(env, [`${h.key}=${hintValue(h, ctx)}`]))} className="mt-0.5 grid size-5 shrink-0 place-items-center rounded border border-line-strong text-muted hover:border-accent hover:text-accent" aria-label={`${h.key} ekle`}>
+                <button type="button" onClick={() => onChange(appendEnv(env, [`${h.key}=${hintValue(h, ctx)}`]))} className="mt-0.5 grid size-5 shrink-0 place-items-center rounded border border-line-strong text-muted hover:border-action hover:text-fg" aria-label={`${h.key} ekle`}>
                   <Plus className="size-3" />
                 </button>
                 <span className="text-[13px]">
                   <code className="font-mono">{h.key}</code>
-                  {h.required && <span className="ml-1 text-accent">*</span>}
+                  {h.required && <span className="ml-1 text-danger">*</span>}
                   <span className="text-muted"> {h.description}{h.auto ? t(" Değer otomatik üretilir.") : ""}</span>
                 </span>
               </li>
@@ -228,13 +228,13 @@ export function EnvSuggestions({
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium">{t(".env.example dosyasında ({n})", { n: example.length })}</span>
-            <button type="button" className="text-[13px] text-accent hover:underline" onClick={() => onChange(appendEnv(env, example.map((e) => `${e.key}=${e.value}`)))}>
+            <button type="button" className="text-[13px] text-fg underline decoration-line-strong underline-offset-2 hover:decoration-current" onClick={() => onChange(appendEnv(env, example.map((e) => `${e.key}=${e.value}`)))}>
               {t("Hepsini ekle")}
             </button>
           </div>
           <div className="flex flex-wrap gap-1">
             {example.slice(0, 40).map((e) => (
-              <button type="button" key={e.key} onClick={() => onChange(appendEnv(env, [`${e.key}=${e.value}`]))} className="rounded border border-line-strong px-1.5 py-0.5 font-mono text-[12px] text-muted hover:border-accent hover:text-fg">
+              <button type="button" key={e.key} onClick={() => onChange(appendEnv(env, [`${e.key}=${e.value}`]))} className="rounded border border-line-strong px-1.5 py-0.5 font-mono text-[12px] text-muted hover:border-action hover:text-fg">
                 {e.key}
               </button>
             ))}
@@ -246,7 +246,7 @@ export function EnvSuggestions({
           <div className="mb-1.5 text-[13px] font-medium">{t("Kodunda okunan değişkenler")}</div>
           <div className="flex flex-wrap gap-1">
             {fromCode.slice(0, 40).map((k) => (
-              <button type="button" key={k} onClick={() => onChange(appendEnv(env, [`${k}=`]))} className="rounded border border-line-strong px-1.5 py-0.5 font-mono text-[12px] text-muted hover:border-accent hover:text-fg">
+              <button type="button" key={k} onClick={() => onChange(appendEnv(env, [`${k}=`]))} className="rounded border border-line-strong px-1.5 py-0.5 font-mono text-[12px] text-muted hover:border-action hover:text-fg">
                 {k}
               </button>
             ))}

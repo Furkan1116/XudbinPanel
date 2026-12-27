@@ -104,7 +104,7 @@ function RegistryDialog({ open, onClose, editing }: { open: boolean; onClose: ()
         }}
         className="space-y-4"
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t("Kayıt deposu")} hint={editing ? t("Adres değiştirilemez; başka bir depo için yeni giriş ekle.") : t("Ör. ghcr.io, docker.io, registry.gitlab.com, registry.ornek.com:5000")}>
             <input className="input font-mono text-[13px]" required disabled={Boolean(editing)} list="xudbin-registry-hosts" value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value.trim() })} placeholder="ghcr.io" />
           </Field>
@@ -124,7 +124,7 @@ function RegistryDialog({ open, onClose, editing }: { open: boolean; onClose: ()
           ))}
         </datalist>
         <label className="flex items-start gap-2 text-[14px]">
-          <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={form.verify} onChange={(e) => setForm({ ...form, verify: e.target.checked })} />
+          <input type="checkbox" className="mt-0.5 size-4 accent-[var(--action)]" checked={form.verify} onChange={(e) => setForm({ ...form, verify: e.target.checked })} />
           <span>
             {t("Kaydetmeden önce doğrula")}
             <span className="block text-[13px] text-muted">{t("Panelin sunucusundan depoya giriş denenir. Depoya yalnız uzak sunuculardan ulaşılabiliyorsa kapat.")}</span>

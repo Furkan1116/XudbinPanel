@@ -42,8 +42,8 @@ export function UptimeCard({ app }: { app: App }) {
         <div className="flex items-center gap-2">
           <Activity className="size-4 text-muted" />
           <h3 className="font-medium">{t("Erişilebilirlik")}</h3>
-          <span className={`ml-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] ${data.down ? "bg-accent/15 text-accent" : "bg-ok/15 text-ok"}`}>
-            <span className={`size-1.5 rounded-full ${data.down ? "bg-accent" : "bg-ok"}`} />
+          <span className={`ml-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] ${data.down ? "bg-danger/15 text-danger" : "bg-ok/15 text-ok"}`}>
+            <span className={`size-1.5 rounded-full ${data.down ? "bg-danger" : "bg-ok"}`} />
             {data.down ? t("Erişilemiyor") : t("Çalışıyor")}
           </span>
         </div>
@@ -68,7 +68,7 @@ export function UptimeCard({ app }: { app: App }) {
           <div
             key={b.from}
             onPointerEnter={() => setHover(i)}
-            className={`flex-1 rounded-[2px] ${b.n === 0 ? "bg-line" : b.fails === 0 ? "bg-ok/70" : b.fails === b.n ? "bg-accent" : "bg-warn"}`}
+            className={`flex-1 rounded-[2px] ${b.n === 0 ? "bg-line" : b.fails === 0 ? "bg-ok/70" : b.fails === b.n ? "bg-danger" : "bg-warn"}`}
           />
         ))}
       </div>
@@ -86,7 +86,7 @@ export function UptimeCard({ app }: { app: App }) {
         <ul className="mt-3 space-y-1 border-t border-line pt-3 text-[13px]">
           {data.incidents.slice(0, 5).map((inc) => (
             <li key={inc.startedAt} className="flex flex-wrap justify-between gap-2">
-              <span className={inc.endedAt ? "text-muted" : "text-accent"}>
+              <span className={inc.endedAt ? "text-muted" : "text-danger"}>
                 {inc.endedAt ? t("Kesinti") : t("Devam eden kesinti")}: {inc.reason}
               </span>
               <span className="text-faint tabular-nums">

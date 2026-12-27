@@ -61,7 +61,7 @@ export function AppDetailPage() {
         actions={
           <>
             {app.container && <AppPower app={app} />}
-            <Button variant="primary" onClick={() => deploy.mutate()} loading={deploy.isPending} disabled={app.server.status !== "ready"}>
+            <Button variant="primary" className="max-sm:order-first" onClick={() => deploy.mutate()} loading={deploy.isPending} disabled={app.server.status !== "ready"}>
               {app.container ? t("Yeniden deploy et") : t("Deploy et")}
             </Button>
           </>
@@ -114,8 +114,8 @@ function AppPower({ app }: { app: App }) {
   if (app.status === "stopped") return <Button onClick={() => act.mutate("start")} loading={act.isPending}>{t("Başlat")}</Button>;
   return (
     <>
-      <Button variant="ghost" onClick={() => act.mutate("restart")} loading={act.isPending && act.variables === "restart"}>{t("Yeniden başlat")}</Button>
-      <Button variant="ghost" onClick={() => act.mutate("stop")} loading={act.isPending && act.variables === "stop"}>{t("Durdur")}</Button>
+      <Button variant="ghost" className="max-sm:px-2.5" onClick={() => act.mutate("restart")} loading={act.isPending && act.variables === "restart"}>{t("Yeniden başlat")}</Button>
+      <Button variant="ghost" className="max-sm:px-2.5" onClick={() => act.mutate("stop")} loading={act.isPending && act.variables === "stop"}>{t("Durdur")}</Button>
     </>
   );
 }
@@ -169,12 +169,12 @@ function Overview({ data, onDeploy }: { data: AppData; onDeploy: () => void }) {
     <div className="space-y-8">
       <div className="panel divide-y divide-line">
         {app.domains.map((d) => (
-          <div key={d.id} className="flex items-center justify-between gap-3 px-5 py-3">
+          <div key={d.id} className="flex flex-col gap-x-3 gap-y-0.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <a href={d.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium hover:underline">
               <span className="truncate">{d.url}</span>
               <ExternalLink className="size-3.5 shrink-0 text-faint" />
             </a>
-            <span className="shrink-0 text-[13px] text-faint">
+            <span className="text-[13px] text-faint sm:shrink-0">
               {d.redirectHost ? t("{host} adresine yönlendirir", { host: d.redirectHost }) : d.generated ? t("Otomatik adres") : t("Alan adı")}
               {d.https ? t(", HTTPS") : ""}
             </span>
@@ -183,7 +183,7 @@ function Overview({ data, onDeploy }: { data: AppData; onDeploy: () => void }) {
         {app.domains.length === 0 && <div className="px-5 py-3 text-[14px] text-muted">{t("Alan adı yok. Domainler sekmesinden ekle.")}</div>}
       </div>
 
-      <dl className="grid gap-x-8 gap-y-3 text-[14px] sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-[14px] sm:grid-cols-2">
         <Row label={t("Kaynak")} value={source ?? ""} mono />
         <Row label={t("Son deploy")} value={`${timeAgo(last.startedAt)}, ${last.status === "success" ? t("başarılı") : last.status === "failed" ? t("başarısız") : t("sürüyor")}`} />
         {stats.data?.stats && <Row label={t("İşlemci")} value={`%${stats.data.stats.cpu.toFixed(1)}`} />}
@@ -262,8 +262,8 @@ function Overview({ data, onDeploy }: { data: AppData; onDeploy: () => void }) {
 function Row({ label, value, hint, mono }: { label: string; value: string; hint?: string; mono?: boolean }) {
   return (
     <div className="flex justify-between gap-4 border-b border-line pb-3">
-      <dt className="text-muted" title={hint}>{label}</dt>
-      <dd className={`min-w-0 truncate text-right ${mono ? "font-mono text-[13px]" : ""}`}>{value}</dd>
+      <dt className="shrink-0 text-muted" title={hint}>{label}</dt>
+      <dd className={`min-w-0 truncate text-right ${mono ? "font-mono text-[13px]" : ""}`} title={value}>{value}</dd>
     </div>
   );
 }
@@ -286,7 +286,7 @@ function Deployments({ data }: { data: AppData }) {
   if (!deployments.length) return <Notice tone="info" title={t("Henüz deploy yok")}>{t("Sağ üstteki \"Deploy et\" ile ilk sürümü yayınla.")}</Notice>;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[17rem_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[17rem_1fr]">
       <div className="panel max-h-[34rem] divide-y divide-line overflow-auto">
         {deployments.map((d) => (
           <button
@@ -595,7 +595,7 @@ function Security({ app }: { app: App }) {
         <div>
           <Toggle checked={form.authOn} onChange={(v) => setForm({ ...form, authOn: v })} label={t("Şifre koruması")} description={t("Siteyi açmak için kullanıcı adı ve şifre istenir. Test ortamları için kullanışlı.")} />
           {form.authOn && (
-            <div className="mt-3 ml-12 grid max-w-md gap-3 sm:grid-cols-2">
+            <div className="mt-3 ml-12 grid grid-cols-1 max-w-md gap-3 sm:grid-cols-2">
               <Field label={t("Kullanıcı adı")}>
                 <input className="input" value={form.authUser} onChange={(e) => setForm({ ...form, authUser: e.target.value })} />
               </Field>
@@ -606,7 +606,7 @@ function Security({ app }: { app: App }) {
           )}
         </div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t("Yalnız bu IP'lere izin ver")} hint={t("Boşsa herkes erişebilir. Satır başına bir IP veya CIDR (ör. 10.0.0.0/8).")}>
           <textarea className="input h-28 font-mono text-[13px]" value={form.allowIps} onChange={(e) => setForm({ ...form, allowIps: e.target.value })} />
         </Field>
@@ -708,7 +708,7 @@ function Settings({ app }: { app: App }) {
           </Field>
           {(app.sourceType === "git" || app.sourceType === "compose") && (
             <>
-              <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_10rem]">
                 <Field label={t("Repo adresi")}>
                   <input className="input" value={form.gitUrl} onChange={set("gitUrl")} />
                 </Field>
@@ -759,7 +759,7 @@ function Settings({ app }: { app: App }) {
               />
             </>
           )}
-          <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[8rem_1fr]">
             <Field label={t("Port")}>
               <input className="input" inputMode="numeric" value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value.replace(/\D/g, "") })} />
             </Field>
@@ -813,7 +813,7 @@ function Settings({ app }: { app: App }) {
           )}
           {app.sourceType !== "compose" && (
             <>
-              <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_9rem]">
                 <Field label={t("Uygulama türü")} hint={t("Arka plan işçisi: web sunucusu olmayan, kuyruk/iş işleyen süreç (ör. Celery, Sidekiq, queue:work). Alan adı ve HTTP kontrolü kullanılmaz.")}>
                   <select className="input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as App["kind"] })}>
                     <option value="web">{t("Web uygulaması")}</option>
@@ -834,7 +834,7 @@ function Settings({ app }: { app: App }) {
             </>
           )}
           {app.sourceType !== "compose" && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={t("Bellek sınırı (MB)")} hint={t("Boşsa sınırsız. Aşılırsa uygulama yeniden başlatılır, sunucunun geri kalanı etkilenmez.")}>
                 <input className="input" inputMode="numeric" placeholder="1024" value={form.memoryLimit} onChange={(e) => setForm({ ...form, memoryLimit: e.target.value.replace(/\D/g, "") })} />
               </Field>
@@ -933,7 +933,7 @@ function SourceChange({ app }: { app: App }) {
         </div>
         {kind === "git" && (
           <>
-            <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_10rem]">
               <Field label={t("Repo adresi")}>
                 <input className="input" placeholder="https://github.com/kullanici/repo" value={form.gitUrl} onChange={(e) => setForm({ ...form, gitUrl: e.target.value })} />
               </Field>
@@ -964,6 +964,7 @@ function SourceChange({ app }: { app: App }) {
       <ConfirmDialog
         open={confirm}
         onClose={() => setConfirm(false)}
+        destructive={false}
         title={t("Kaynak değiştirilsin mi?")}
         description={t("{from} → {to}. Hemen yeni bir deploy başlar; başarısız olursa site eski hâliyle çalışmaya devam eder.", { from: label[app.sourceType as keyof typeof label], to: label[kind] })}
         confirmLabel={t("Değiştir")}

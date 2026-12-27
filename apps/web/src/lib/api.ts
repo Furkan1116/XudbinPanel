@@ -80,7 +80,29 @@ export type Container = {
   managed: boolean;
 };
 
-export type Project = { id: number; name: string; description: string; createdAt: number; apps: number; databases: number; running: number };
+export type ProjectAppSummary = Pick<App, "id" | "name" | "status" | "framework" | "sourceType"> & { down: boolean };
+export type Project = { id: number; name: string; description: string; createdAt: number; apps: number; databases: number; running: number; appList: ProjectAppSummary[] };
+
+/** /overview/monitoring satırı: sitenin durumu, son 24 saati ve son deploy'u. */
+export type MonitoredApp = {
+  id: number;
+  name: string;
+  status: string;
+  framework: string;
+  sourceType: App["sourceType"];
+  projectName: string;
+  url: string | null;
+  lastDeploy: { id: number; status: string; startedAt: number } | null;
+  monitored: boolean;
+  down: boolean;
+  downSince: number | null;
+  downReason: string | null;
+  up24h: number | null;
+  up7d: number | null;
+  lastMs: number | null;
+  avgMs: number | null;
+  bars: (number | null)[];
+};
 
 /** redirectTo: bu alan adı uygulamayı servis etmez, aynı uygulamanın başka bir alan adına kalıcı yönlendirir. */
 export type Domain = { id: number; host: string; https: boolean; generated: boolean; url: string; redirectTo: number | null; redirectHost: string | null };

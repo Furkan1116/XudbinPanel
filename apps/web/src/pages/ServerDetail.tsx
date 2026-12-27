@@ -89,7 +89,7 @@ function Overview({ server }: { server: Server }) {
           <ResourceChart history={st.history ?? history} />
         </div>
       </section>
-      <dl className="mt-6 grid gap-x-8 gap-y-3 text-[14px] sm:grid-cols-2">
+      <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-[14px] sm:grid-cols-2">
         <Info label={t("İşletim sistemi")} value={st.platform} />
         <Info label={t("Çalışma süresi")} value={formatUptime(st.uptime)} />
         <Info label={t("İşlemci")} value={[st.cpu.model && st.cpu.model !== "Bilinmiyor" ? st.cpu.model : null, t("{n} çekirdek", { n: st.cpu.cores })].filter(Boolean).join(", ")} />
@@ -104,8 +104,8 @@ function Overview({ server }: { server: Server }) {
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4 border-b border-line pb-3">
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-right">{value}</dd>
+      <dt className="shrink-0 text-muted">{label}</dt>
+      <dd className="min-w-0 text-right break-words">{value}</dd>
     </div>
   );
 }
@@ -178,7 +178,7 @@ function Setup({ server }: { server: Server }) {
             <p className="mb-3 text-[14px] text-muted">{t("Panel sunucuya bu anahtarla bağlanabiliyor mu kontrol eder.")}</p>
             <Button onClick={() => testConn.mutate()} loading={testConn.isPending}>{t("Bağlantıyı dene")}</Button>
             {test && (
-              <pre className={`mt-3 rounded-md border px-4 py-3 font-mono text-[13px] whitespace-pre-wrap ${test.ok ? "border-ok/40 text-fg" : "border-accent/40 text-accent"}`}>{test.output}</pre>
+              <pre className={`mt-3 rounded-md border px-4 py-3 font-mono text-[13px] whitespace-pre-wrap ${test.ok ? "border-ok/40 text-fg" : "border-danger/40 text-danger"}`}>{test.output}</pre>
             )}
           </li>
           <li>
@@ -403,7 +403,7 @@ function Settings({ server }: { server: Server }) {
           <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
         {server.kind === "ssh" && (
-          <div className="grid gap-3 sm:grid-cols-[1fr_6rem_10rem]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem_10rem]">
             <Field label={t("Adres")}>
               <input className="input" value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} />
             </Field>
@@ -486,7 +486,7 @@ function Tunnel({ server }: { server: Server }) {
     >
       <div className="panel space-y-3 p-5">
         {s?.enabled && (
-          <p className={`text-[14px] ${s.connected ? "text-ok" : s.running ? "text-warn" : "text-accent"}`}>
+          <p className={`text-[14px] ${s.connected ? "text-ok" : s.running ? "text-warn" : "text-danger"}`}>
             {s.connected ? t("Tunnel Cloudflare'e bağlı.") : s.running ? t("Tunnel çalışıyor, bağlantı bekleniyor...") : t("Tunnel çalışmıyor.")}
           </p>
         )}

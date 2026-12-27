@@ -2,35 +2,19 @@ import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
 import { ServerMeters } from "@/components/ServerMeters";
+import { UptimeBars, uptimePct } from "@/components/UptimeBars";
 import { Empty, Notice, PageHeader, PageLoading, Section } from "@/components/ui";
-import { api, type ServerOverview } from "@/lib/api";
+import { api, type MonitoredApp, type ServerOverview } from "@/lib/api";
 import { useAuthStatus } from "@/lib/auth";
 import { formatUptime, timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
 
-type AppRow = {
-  id: number;
-  name: string;
-  status: string;
-  projectName: string;
-  url: string | null;
-  monitored: boolean;
-  down: boolean;
-  downSince: number | null;
-  up24h: number | null;
-  up7d: number | null;
-  lastMs: number | null;
-  avgMs: number | null;
-  bars: (number | null)[];
-};
 type Incident = { appId: number; appName: string; startedAt: number; endedAt: number | null; reason: string | null };
-
-const pct = (r: number | null) => (r === null ? "–" : `%${(r * 100).toFixed(r === 1 ? 0 : 2)}`);
 
 /** Erişilebilirlik ve sunucu kaynakları tek ekranda: çöken siteler en üstte. */
 export function MonitoringPage() {
   const admin = useAuthStatus().data?.user?.role === "admin";
-  const { data } = useQuery({ queryKey: ["overview", "monitoring"], queryFn: () => api.get<{ apps: AppRow[]; incidents: Incident[] }>("/overview/monitoring"), refetchInterval: 30_000 });
+  const { data } = useQuery({ queryKey: ["overview", "monitoring"], queryFn: () => api.get<{ apps: MonitoredApp[]; incidents: Incident[] }>("/overview/monitoring"), refetchInterval: 30_000 });
   const servers = useQuery({ queryKey: ["servers", "overview"], queryFn: () => api.get<{ servers: ServerOverview[] }>("/servers/overview"), refetchInterval: 10_000, enabled: admin });
   if (!data) return <PageLoading />;
   const down = data.apps.filter((a) => a.down);
@@ -66,7 +50,7 @@ export function MonitoringPage() {
             {sorted.map((a) => (
               <div key={a.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
                 <div className="flex min-w-0 items-center gap-2.5 sm:w-56 sm:shrink-0">
-                  <span className={`size-2 shrink-0 rounded-full ${!a.monitored ? "bg-line-strong" : a.down ? "bg-accent" : "bg-ok"}`} />
+                  <span className={`size-2 shrink-0 rounded-full ${!a.monitored ? "bg-line-strong" : a.down ? "bg-danger" : "bg-ok"}`} />
                   <div className="min-w-0">
                     <Link to={`/apps/${a.id}`} className="block truncate text-[14px] font-medium hover:underline">{a.name}</Link>
                     <div className="flex items-center gap-1 truncate text-[12px] text-faint">
@@ -81,18 +65,10 @@ export function MonitoringPage() {
                 </div>
                 {a.monitored ? (
                   <>
-                    <div className="flex h-6 min-w-0 flex-1 items-stretch gap-[2px]" aria-label={t("Son 24 saat")}>
-                      {a.bars.map((b, i) => (
-                        <span
-                          key={i}
-                          title={b === null ? t("Veri yok") : pct(b)}
-                          className={`flex-1 rounded-[2px] ${b === null ? "bg-surface-2" : b >= 0.999 ? "bg-ok/70" : b >= 0.9 ? "bg-warn/80" : "bg-accent/80"}`}
-                        />
-                      ))}
-                    </div>
+                    <UptimeBars bars={a.bars} className="h-6 flex-1" />
                     <div className="flex shrink-0 gap-4 text-[13px] tabular-nums sm:w-56 sm:justify-end">
-                      <span title={t("Son 24 saat")}>{pct(a.up24h)}</span>
-                      <span className="text-faint" title={t("Son 7 gün")}>7g {pct(a.up7d)}</span>
+                      <span title={t("Son 24 saat")}>{uptimePct(a.up24h)}</span>
+                      <span className="text-faint" title={t("Son 7 gün")}>7g {uptimePct(a.up7d)}</span>
                       <span className="text-faint" title={t("Ortalama yanıt süresi")}>{a.avgMs !== null ? `${a.avgMs} ms` : "–"}</span>
                     </div>
                   </>
@@ -116,7 +92,7 @@ export function MonitoringPage() {
               <div key={idx} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[13px] sm:px-5">
                 <Link to={`/apps/${i.appId}`} className="font-medium hover:underline">{i.appName}</Link>
                 <span className="text-muted">{timeAgo(i.startedAt)}</span>
-                <span className={i.endedAt ? "text-muted" : "text-accent"}>
+                <span className={i.endedAt ? "text-muted" : "text-danger"}>
                   {i.endedAt ? t("{d} sürdü", { d: formatUptime((i.endedAt - i.startedAt) / 1000) }) : t("Sürüyor")}
                 </span>
                 {i.reason && <span className="min-w-0 flex-1 truncate text-faint">{i.reason}</span>}
@@ -128,7 +104,7 @@ export function MonitoringPage() {
 
       {admin && servers.data && (
         <Section title={t("Sunucu kaynakları")}>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {servers.data.servers.map((s) => (
               <Link key={s.id} to={`/servers/${s.id}`} className="panel block p-4 hover:border-line-strong">
                 <div className="mb-3 text-[14px] font-medium">{s.name}</div>

@@ -78,7 +78,7 @@ function Connection({ d }: { d: Database }) {
       ) : (
         <Notice tone="info" title={t("Dışarıya kapalı")}>{t("Veritabanına internetten erişilemez. Gerekirse Ayarlar'dan bir port aç.")}</Notice>
       )}
-      <dl className="grid gap-x-8 gap-y-3 text-[14px] sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-[14px] sm:grid-cols-2">
         {[
           [t("Sunucu adı"), d.internalHost],
           [t("Port"), String(d.internalPort)],
@@ -139,13 +139,13 @@ function Backups({ d, backups }: { d: Database; backups: Backup[] }) {
                 <div className="min-w-[16rem] flex-1">
                   <div className="truncate font-mono text-[13px]">{b.file}</div>
                   <div className="text-[13px] text-faint">{dateTime(b.createdAt)}{b.status === "success" ? `, ${formatBytes(b.size)}` : ""}</div>
-                  {b.error && <div className="text-[13px] text-accent">{b.error}</div>}
+                  {b.error && <div className="text-[13px] text-danger">{b.error}</div>}
                   {b.status === "success" && (
                     <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px]">
-                      {b.remote ? <span className="text-muted">{t("Uzak depolamada")} ✓</span> : b.remoteError ? <span className="text-accent">{t("Uzağa yüklenemedi")}: {b.remoteError}</span> : null}
+                      {b.remote ? <span className="text-muted">{t("Uzak depolamada")} ✓</span> : b.remoteError ? <span className="text-danger">{t("Uzağa yüklenemedi")}: {b.remoteError}</span> : null}
                       {b.verifyStatus === "running" && <span className="text-muted">{t("Doğrulanıyor...")}</span>}
                       {b.verifyStatus === "success" && <span className="text-muted">{t("Doğrulandı")} ✓ {b.verifyNote}{b.verifiedAt ? `, ${timeAgo(b.verifiedAt)}` : ""}</span>}
-                      {b.verifyStatus === "failed" && <span className="text-accent">{t("Doğrulama başarısız")}: {b.verifyNote}</span>}
+                      {b.verifyStatus === "failed" && <span className="text-danger">{t("Doğrulama başarısız")}: {b.verifyNote}</span>}
                     </div>
                   )}
                 </div>

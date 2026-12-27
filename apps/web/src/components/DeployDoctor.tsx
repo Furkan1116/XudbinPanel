@@ -36,7 +36,7 @@ export function DeployDoctor({ app, last }: { app: App; last: Deployment }) {
       </div>
 
       {result?.probe && (
-        <p className={`mt-2 text-[13px] ${result.healthy ? "text-muted" : "text-accent"}`}>
+        <p className={`mt-2 text-[13px] ${result.healthy ? "text-muted" : "text-danger"}`}>
           {result.probe.status !== null
             ? `${t("Uygulama yanıtı")}: ${result.probe.statusLine}`
             : `${t("Uygulama HTTP isteğine yanıt vermedi")}${result.probe.error ? ` (${result.probe.error})` : ""}`}

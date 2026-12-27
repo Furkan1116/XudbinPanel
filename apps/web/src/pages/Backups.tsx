@@ -32,7 +32,7 @@ function health(r: { intervalH: number; lastAt: number | null; lastStatus: strin
   if (!r.lastAt || Date.now() - r.lastAt > r.intervalH * 2 * 3_600_000) return "warn";
   return "ok";
 }
-const DOT: Record<Health, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-accent", off: "bg-line-strong" };
+const DOT: Record<Health, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-danger", off: "bg-line-strong" };
 
 function every(h: number) {
   if (!h) return t("Otomatik yedek kapalı");
@@ -41,7 +41,7 @@ function every(h: number) {
 }
 
 function Last({ r }: { r: { lastAt: number | null; lastStatus: string | null; lastError: string | null; lastSize: number | null } }) {
-  if (r.lastStatus === "failed") return <span className="text-accent" title={r.lastError ?? ""}>{t("Son yedek başarısız")}</span>;
+  if (r.lastStatus === "failed") return <span className="text-danger" title={r.lastError ?? ""}>{t("Son yedek başarısız")}</span>;
   if (r.lastStatus === "running") return <span className="text-warn">{t("Yedek alınıyor...")}</span>;
   if (!r.lastAt) return <span className="text-faint">{t("Henüz yedek yok")}</span>;
   return (
@@ -96,7 +96,7 @@ export function BackupsPage() {
                   <Last r={d} />
                   {d.offsite ? <span className="text-faint">{t("uzak depoda")}</span> : null}
                   {d.verifyStatus === "ok" && <span className="text-ok">{t("doğrulandı")}</span>}
-                  {d.verifyStatus === "failed" && <span className="text-accent">{t("doğrulanamadı")}</span>}
+                  {d.verifyStatus === "failed" && <span className="text-danger">{t("doğrulanamadı")}</span>}
                 </div>
                 <Button size="sm" variant="ghost" loading={dbNow.isPending && dbNow.variables === d.id} onClick={() => dbNow.mutate(d.id)}>{t("Şimdi yedekle")}</Button>
               </div>
@@ -137,12 +137,12 @@ export function BackupsPage() {
       {data.panel !== undefined && (
         <Section title={t("Panel")} description={t("Panelin kendi verisi ve şifreleme anahtarı; sunucu giderse yeni kurulumda geri yüklenir.")}>
           <div className="panel flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
-            <span className={`size-2 shrink-0 rounded-full ${!data.panel ? "bg-warn" : data.panel.status === "failed" ? "bg-accent" : "bg-ok"}`} />
+            <span className={`size-2 shrink-0 rounded-full ${!data.panel ? "bg-warn" : data.panel.status === "failed" ? "bg-danger" : "bg-ok"}`} />
             <div className="min-w-0 flex-1 text-[14px]">
               {!data.panel ? (
                 <span className="text-warn">{t("Henüz panel yedeği yok")}</span>
               ) : data.panel.status === "failed" ? (
-                <span className="text-accent">{t("Son panel yedeği başarısız")}</span>
+                <span className="text-danger">{t("Son panel yedeği başarısız")}</span>
               ) : (
                 <span>
                   {t("Son yedek {when}", { when: timeAgo(data.panel.createdAt) })}

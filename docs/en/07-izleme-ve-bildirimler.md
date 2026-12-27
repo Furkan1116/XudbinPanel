@@ -6,6 +6,7 @@ You check every minute that your sites are up, get alerted by email, Discord, Te
 
 Every running web app with a domain is checked from outside every minute, using its real domain. If two checks in a row fail, a "site down" notification is sent; when it recovers, a "back up" notification follows with the outage duration.
 
+- **Overview** shows each site's status, last 24 hours and last deploy; sites with problems are listed first.
 - The **Monitoring** page shows all sites, the last 24 hours hour by hour, 7-day uptime, average response time, outages and server resources.
 - The **Uptime** card on the app's **Overview** tab shows 24-hour / 30-day uptime and outage history.
 - To turn monitoring off for one app: **Uptime monitoring** on the app's **Settings** tab.

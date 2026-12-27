@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Database as DbIcon, ExternalLink, FolderUp, GitBranch, Layers, Package } from "lucide-react";
+import { Database as DbIcon, ExternalLink } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { CreateAppWizard } from "@/components/CreateAppWizard";
 import { TemplateDialog } from "@/components/TemplateDialog";
-import { FrameworkLogo } from "@/components/FrameworkLogo";
+import { AppIcon } from "@/components/AppIcon";
 import { Button, ConfirmDialog, Dialog, Empty, Field, Notice, PageHeader, PageLoading, Section, StatusBadge, useAction } from "@/components/ui";
 import { api, primaryDomain, type App, type Server } from "@/lib/api";
 import { useAuthStatus } from "@/lib/auth";
@@ -13,8 +13,6 @@ import { t } from "@/lib/i18n";
 type ProjectApp = Pick<App, "id" | "name" | "sourceType" | "status" | "server" | "domains" | "gitUrl" | "image" | "framework">;
 type ProjectDb = { id: number; name: string; engine: string; version: string; status: string; serverName: string };
 type ProjectData = { project: { id: number; name: string; description: string }; apps: ProjectApp[]; databases: ProjectDb[]; sharedEnv: string; secretsHidden?: boolean };
-
-const SOURCE_ICON = { git: GitBranch, image: Package, compose: Layers, upload: FolderUp };
 
 export function ProjectDetailPage() {
   const id = Number(useParams().id);
@@ -49,12 +47,10 @@ export function ProjectDetailPage() {
         ) : (
           <div className="panel divide-y divide-line">
             {apps.map((a) => {
-              const Icon = SOURCE_ICON[a.sourceType];
-              const logo = a.framework && a.framework !== "auto" && (a.sourceType === "git" || a.sourceType === "upload");
               const domain = primaryDomain(a.domains);
               return (
                 <div key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                  {logo ? <FrameworkLogo id={a.framework} className="size-4 shrink-0" /> : <Icon className="size-4 shrink-0 text-faint" strokeWidth={1.8} />}
+                  <AppIcon app={a} />
                   <div className="min-w-0 flex-1">
                     <Link to={`/apps/${a.id}`} className="font-medium hover:underline">{a.name}</Link>
                     <div className="truncate text-[13px] text-faint">{a.server.name}, {a.gitUrl?.replace(/^https:\/\//, "") ?? a.image ?? (a.sourceType === "upload" ? t("Yüklenen dosyalar") : t("Docker Compose"))}</div>
@@ -175,7 +171,7 @@ function CreateDbDialog({ open, onClose, projectId }: { open: boolean; onClose: 
           <Field label={t("Ad")}>
             <input className="input" required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="blog-db" />
           </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label={t("Motor")}>
               <select className="input" value={form.engine} onChange={(e) => setForm({ ...form, engine: e.target.value, version: "" })}>
                 {engines.data?.engines.map((e) => (

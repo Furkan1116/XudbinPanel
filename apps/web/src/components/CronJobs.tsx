@@ -97,7 +97,7 @@ function JobDialog({ app, job, onClose }: { app: App; job: Partial<Job>; onClose
           <input className="input font-mono" required value={f.schedule} onChange={(e) => setF({ ...f, schedule: e.target.value })} />
           <div className="mt-2 flex flex-wrap gap-1">
             {PRESETS.map((p) => (
-              <button key={p.value} type="button" onClick={() => setF({ ...f, schedule: p.value })} className={`rounded border px-2 py-0.5 text-[12px] ${f.schedule === p.value ? "border-accent text-fg" : "border-line-strong text-muted hover:text-fg"}`}>
+              <button key={p.value} type="button" onClick={() => setF({ ...f, schedule: p.value })} className={`rounded border px-2 py-0.5 text-[12px] ${f.schedule === p.value ? "border-action bg-surface-2 text-fg" : "border-line-strong text-muted hover:text-fg"}`}>
                 {t(p.label)}
               </button>
             ))}
@@ -106,7 +106,7 @@ function JobDialog({ app, job, onClose }: { app: App; job: Partial<Job>; onClose
         <Field label={t("Komut")}>
           <input className="input font-mono text-[13px]" required value={f.command} onChange={(e) => setF({ ...f, command: e.target.value })} placeholder="python manage.py clearsessions" />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-[8rem_1fr] sm:items-end">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[8rem_1fr] sm:items-end">
           <Field label={t("Zaman aşımı (dk)")}>
             <input className="input" inputMode="numeric" value={f.timeoutMin} onChange={(e) => setF({ ...f, timeoutMin: e.target.value.replace(/\D/g, "") })} />
           </Field>

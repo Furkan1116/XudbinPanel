@@ -35,8 +35,8 @@ export function ResourceChart({ history }: { history: Point[] }) {
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px]">
-        <Legend color="bg-accent" label={t("İşlemci")} value={active?.cpu} />
-        <Legend color="bg-[var(--chart-2)]" label={t("Bellek")} value={active?.mem} />
+        <Legend color="bg-chart-1" label={t("İşlemci")} value={active?.cpu} />
+        <Legend color="bg-chart-2" label={t("Bellek")} value={active?.mem} />
         <span className="ml-auto text-faint">{hover !== null && secondsAgo > 0 ? t("{s} sn önce", { s: secondsAgo }) : t("Son 2 dakika")}</span>
       </div>
 
@@ -57,7 +57,7 @@ export function ResourceChart({ history }: { history: Point[] }) {
           aria-label={t("İşlemci %{cpu}, bellek %{mem}", { cpu: active?.cpu ?? 0, mem: active?.mem ?? 0 })}
         >
           <path d={path("mem")} fill="none" stroke="var(--chart-2)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-          <path d={path("cpu")} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          <path d={path("cpu")} fill="none" stroke="var(--chart-1)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
           {hover !== null && history[hover] && (
             <line x1={x(history[hover].t)} x2={x(history[hover].t)} y1={0} y2={H} stroke="var(--line-strong)" vectorEffect="non-scaling-stroke" />
           )}
