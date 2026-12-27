@@ -372,7 +372,7 @@ async function doVerify(d: DatabaseRow, backupId: number) {
     const full = await localBackupFile(d, b.file);
     const image = `${ENGINES[d.engine].image}:${d.version}`;
     await pullImage(docker, image, () => {});
-    await removeContainer(docker, name);
+    await removeContainer(docker, name, { temporary: true });
     await docker.createContainer({
       name,
       Image: image,
@@ -423,8 +423,8 @@ async function doVerify(d: DatabaseRow, backupId: number) {
     notify("backup_failed", `${d.name} yedeği doğrulanamadı`, `Yedek geçici bir veritabanına geri yüklenemedi: ${message}`);
     throw e;
   } finally {
-    await removeContainer(docker, name).catch(() => {});
-    await docker.getContainer(name).remove({ force: true, v: true }).catch(() => {});
+    // Veritabanı imajları veri klasörünü isimsiz volume'a yazar; silinmezse her doğrulama ~50 MB bırakır.
+    await removeContainer(docker, name, { temporary: true });
   }
 }
 

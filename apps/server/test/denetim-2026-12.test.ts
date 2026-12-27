@@ -23,7 +23,7 @@ import { encrypt } from "../src/lib/crypto.js";
 import { updateSettings } from "../src/lib/settings.js";
 import { buildCaddyConfig } from "../src/services/caddy.js";
 import { composeConfigIssues, composeHostAccessIssues, isReservedImage } from "../src/services/compose-policy.js";
-import { execExitCode, execIn, type ServerRow } from "../src/services/docker.js";
+import { execExitCode, execIn, removeContainer, type ServerRow } from "../src/services/docker.js";
 import { createPanelBackup, decryptArchive, PANEL_BACKUP_DIR, unpackTar } from "../src/services/panel-backup.js";
 
 /** 2026-12-28 denetiminde bulunan sorunların regresyon testleri. */
@@ -258,4 +258,12 @@ test("docker compose config ile uçtan uca: riskli ayarlar yorumlanmış hâlde 
   assert.match(issues, /post_start privileged/);
   assert.match(issues, /yerel imajlarını/);
   assert.equal((resolved as { services: { web: { environment: Record<string, string | null> } } }).services.web.environment.DATA_DIR, null);
+});
+
+test("geçici konteyner isimsiz volume'larıyla silinir, uygulamanınki korunur", async () => {
+  const calls: { v?: boolean }[] = [];
+  const docker = { getContainer: () => ({ stop: async () => {}, remove: async (o: { v?: boolean }) => void calls.push(o) }) } as unknown as Docker;
+  await removeContainer(docker, "xb-verify-x", { temporary: true });
+  await removeContainer(docker, "xb-uygulama-1");
+  assert.deepEqual(calls.map((c) => c.v), [true, false]);
 });

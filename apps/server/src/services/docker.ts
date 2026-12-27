@@ -287,12 +287,16 @@ export async function containerState(docker: Docker, name: string) {
   }
 }
 
-export async function removeContainer(docker: Docker, name: string) {
+/**
+ * Konteyneri durdurup siler. `temporary`: tek seferlik konteyner (yedek denemesi, görev); imajın kendi açtığı isimsiz
+ * volume'lar da silinir. Uygulamalarda verilmez: isimsiz volume'da kullanıcının verisi kalmış olabilir.
+ */
+export async function removeContainer(docker: Docker, name: string, opts: { temporary?: boolean } = {}) {
   const c = docker.getContainer(name);
   try {
     await c.stop({ t: 10 });
   } catch {}
   try {
-    await c.remove({ force: true, v: false });
+    await c.remove({ force: true, v: Boolean(opts.temporary) });
   } catch {}
 }

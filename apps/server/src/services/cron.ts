@@ -58,7 +58,7 @@ export async function runCronJob(jobId: number, trigger: "schedule" | "manual" =
   } catch (err) {
     output = `${output}\n${(err as Error).message}`.trim();
   } finally {
-    await removeContainer(docker, name).catch(() => {});
+    await removeContainer(docker, name, { temporary: true });
     running.delete(job.id);
     db.prepare("UPDATE cron_runs SET finished_at = ?, status = ?, exit_code = ?, output = ? WHERE id = ?").run(Date.now(), status, exitCode, output.slice(-100_000), runId);
     db.prepare("DELETE FROM cron_runs WHERE job_id = ? AND id NOT IN (SELECT id FROM cron_runs WHERE job_id = ? ORDER BY id DESC LIMIT 20)").run(job.id, job.id);

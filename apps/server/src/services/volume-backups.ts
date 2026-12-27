@@ -86,7 +86,7 @@ export function backupAppVolumes(appId: number, trigger: "manual" | "schedule" =
         db.prepare("UPDATE volume_backups SET status = 'failed', error = ? WHERE id = ?").run((e as Error).message, id);
         notify("backup_failed", `${app.name}: ${volume} yedeklenemedi`, (e as Error).message);
       } finally {
-        await removeContainer(h.docker, h.name);
+        await removeContainer(h.docker, h.name, { temporary: true });
       }
     }
     await prune(app);
@@ -140,12 +140,12 @@ export function restoreVolumeBackup(appId: number, backupId: number) {
       const wipe = await helper(app, b.volume, false, ["find /v -mindepth 1 -delete"]);
       await wipe.c.start();
       await withTimeout(wipe.c.wait(), 10 * 60_000, "Volume boşaltılamadı");
-      await removeContainer(wipe.docker, wipe.name);
+      await removeContainer(wipe.docker, wipe.name, { temporary: true });
       const h = await helper(app, b.volume, false);
       try {
         await h.c.putArchive(await openBackupPlain(full), { path: "/" });
       } finally {
-        await removeContainer(h.docker, h.name);
+        await removeContainer(h.docker, h.name, { temporary: true });
       }
     } finally {
       if (app.source_type === "compose") await composeCommand(app, "start").catch(() => {});
