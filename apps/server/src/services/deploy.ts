@@ -843,13 +843,14 @@ async function pruneImages(app: AppRow, server: ServerRow) {
   ).map((r) => r.image);
   const docker = dockerFor(server);
   const images = await docker.listImages({ filters: { reference: [`xudbin/${app.slug}`] } });
-  for (const img of images) {
-    const tags = img.RepoTags ?? [];
-    if (tags.some((t) => keep.includes(t))) continue;
-    try {
-      await docker.getImage(img.Id).remove({ force: false });
-    } catch {}
-  }
+  // Etiket etiket silinir: kod değişmeden yapılan deploy'lar aynı imaja birden çok etiket koyar ve Docker böyle bir
+  // imajı kimliğiyle silmeyi reddeder (eskiler birikiyordu). Son etiketi giden imajı Docker kendisi siler.
+  for (const tag of staleTags(images, keep)) await docker.getImage(tag).remove({ force: false }).catch(() => {});
+}
+
+/** Tutulacaklar dışındaki imaj etiketleri. */
+export function staleTags(images: { RepoTags?: string[] | null }[], keep: string[]) {
+  return images.flatMap((i) => i.RepoTags ?? []).filter((t) => t !== "<none>:<none>" && !keep.includes(t));
 }
 
 // ---------------------------------------------------------------------------

@@ -23,6 +23,7 @@ import { encrypt } from "../src/lib/crypto.js";
 import { updateSettings } from "../src/lib/settings.js";
 import { buildCaddyConfig } from "../src/services/caddy.js";
 import { composeConfigIssues, composeHostAccessIssues, isReservedImage } from "../src/services/compose-policy.js";
+import { staleTags } from "../src/services/deploy.js";
 import { execExitCode, execIn, removeContainer, type ServerRow } from "../src/services/docker.js";
 import { createPanelBackup, decryptArchive, PANEL_BACKUP_DIR, unpackTar } from "../src/services/panel-backup.js";
 
@@ -266,4 +267,9 @@ test("geçici konteyner isimsiz volume'larıyla silinir, uygulamanınki korunur"
   await removeContainer(docker, "xb-verify-x", { temporary: true });
   await removeContainer(docker, "xb-uygulama-1");
   assert.deepEqual(calls.map((c) => c.v), [true, false]);
+});
+
+test("eski imajlar: aynı imajdaki eski etiket de silinir, tutulan etiket kalır", () => {
+  const images = [{ RepoTags: ["xudbin/a:9"] }, { RepoTags: ["xudbin/a:7", "xudbin/a:8"] }, { RepoTags: ["xudbin/a:3", "xudbin/a:4"] }, { RepoTags: null }, { RepoTags: ["<none>:<none>"] }];
+  assert.deepEqual(staleTags(images, ["xudbin/a:9", "xudbin/a:8"]), ["xudbin/a:7", "xudbin/a:3", "xudbin/a:4"]);
 });
